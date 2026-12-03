@@ -21,15 +21,61 @@ function fetchComTimeout(url, options = {}, ms) {
   return fetch(url, { ...options, signal: ctrl.signal }).finally(() => clearTimeout(timer))
 }
 
+// ── Limites anti-abuso ──
+// O endpoint é público: sem limites qualquer pessoa podia usar a chave NVIDIA
+// como um serviço de IA grátis (prompts enormes, muitas respostas longas).
+const MAX_MENSAGEM = 2000
+const MAX_ITEM_HISTORICO = 4000
+const MAX_HISTORICO = 20
+const MAX_SYSTEM_PROMPT = 40000
+const MAX_TOKENS = 1000
+const PEDIDOS_POR_MINUTO = 15
+const pedidosPorIp = new Map()
+
+// Origens que podem chamar o chat a partir do browser.
+const ORIGENS = new Set(
+  ['https://tecnatoangola.com', 'https://www.tecnatoangola.com',
+    process.env.VERCEL_URL && `https://${process.env.VERCEL_URL}`,
+    process.env.VERCEL_PROJECT_PRODUCTION_URL && `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`,
+    process.env.VERCEL_BRANCH_URL && `https://${process.env.VERCEL_BRANCH_URL}`,
+  ].filter(Boolean),
+)
+
+function ipDe(req) {
+  return String(req.headers['x-forwarded-for'] || '').split(',')[0].trim() || req.socket?.remoteAddress || '?'
+}
+
+// Em memória (por instância serverless): trava rajadas vindas do mesmo IP.
+function limiteExcedido(ip) {
+  const agora = Date.now()
+  const r = pedidosPorIp.get(ip)
+  if (!r || r.ate < agora) {
+    pedidosPorIp.set(ip, { n: 1, ate: agora + 60_000 })
+    if (pedidosPorIp.size > 5000) for (const [k, v] of pedidosPorIp) if (v.ate < agora) pedidosPorIp.delete(k)
+    return false
+  }
+  r.n += 1
+  return r.n > PEDIDOS_POR_MINUTO
+}
+
 const MENSAGEM_FALLBACK = 'De momento o Tecnocrata está com dificuldade a responder. Podes explorar o site ou falar com a equipa. [LINK:/candidatura|Formulário de candidatura] [LINK:https://wa.me/244935073125|Falar por WhatsApp]'
 
 export default async function handler(req, res) {
-  res.setHeader('Access-Control-Allow-Origin', '*')
-  res.setHeader('Access-Control-Allow-Methods', 'POST,OPTIONS')
-  res.setHeader('Access-Control-Allow-Headers', 'Content-Type')
+  const origem = req.headers.origin
+  if (origem && ORIGENS.has(origem)) {
+    res.setHeader('Access-Control-Allow-Origin', origem)
+    res.setHeader('Vary', 'Origin')
+    res.setHeader('Access-Control-Allow-Methods', 'POST,OPTIONS')
+    res.setHeader('Access-Control-Allow-Headers', 'Content-Type')
+  }
 
   if (req.method === 'OPTIONS') return res.status(204).end()
   if (req.method !== 'POST') return res.status(405).json({ error: 'Método não permitido.' })
+  // Browser de outro site: recusado (pedidos sem Origin, ex. curl, passam pelo limite por IP).
+  if (origem && !ORIGENS.has(origem)) return res.status(403).json({ error: 'Origem não autorizada.' })
+  if (limiteExcedido(ipDe(req))) {
+    return res.status(429).json({ error: 'Demasiadas mensagens seguidas. Espera um minuto e tenta outra vez.' })
+  }
 
   if (!NVIDIA_API_KEY) {
     console.error('[ai-chat] NVIDIA_API_KEY não configurada nas Environment Variables da Vercel')
@@ -44,9 +90,17 @@ export default async function handler(req, res) {
   }
 
   const { message, history, systemPrompt, temperature, maxTokens, stream, sessaoId, visitanteId, pagina } = body
-  if (!message) {
+  if (typeof message !== 'string' || !message.trim()) {
     return res.status(400).json({ error: 'Mensagem é obrigatória.' })
   }
+  if (message.length > MAX_MENSAGEM) {
+    return res.status(400).json({ error: `Mensagem demasiado longa (máx. ${MAX_MENSAGEM} caracteres).` })
+  }
+  if (systemPrompt != null && (typeof systemPrompt !== 'string' || systemPrompt.length > MAX_SYSTEM_PROMPT)) {
+    return res.status(400).json({ error: 'Pedido inválido.' })
+  }
+  const tokens = Math.min(Math.max(Number(maxTokens) || MAX_TOKENS, 1), MAX_TOKENS)
+  const temperatura = Math.min(Math.max(Number(temperature) || 0.7, 0), 1)
 
   const meta = { sessaoId, visitanteId, pagina, userAgent: req.headers['user-agent'], modelo: NVIDIA_MODEL }
   // Regista sem bloquear a resposta (com timeout próprio).
@@ -54,10 +108,10 @@ export default async function handler(req, res) {
 
   const mensagens = [{ role: 'system', content: systemPrompt || 'És o assistente do TECNATO.' }]
   if (Array.isArray(history)) {
-    for (const item of history.slice(-20)) {
+    for (const item of history.slice(-MAX_HISTORICO)) {
       if (!item) continue
       const role = item.role === 'assistant' ? 'assistant' : 'user'
-      const content = typeof item.content === 'string' ? item.content.trim() : ''
+      const content = typeof item.content === 'string' ? item.content.trim().slice(0, MAX_ITEM_HISTORICO) : ''
       if (content) mensagens.push({ role, content })
     }
   }
@@ -70,8 +124,8 @@ export default async function handler(req, res) {
       body: JSON.stringify({
         model: NVIDIA_MODEL,
         messages: mensagens,
-        max_tokens: maxTokens || 1000,
-        temperature: temperature || 0.7,
+        max_tokens: tokens,
+        temperature: temperatura,
         ...(stream ? { stream: true } : {}),
       }),
     }, NVIDIA_TIMEOUT_MS)

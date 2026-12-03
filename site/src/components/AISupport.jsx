@@ -4,6 +4,7 @@ import { useConteudo } from '../lib/conteudo.js'
 import { otimizarImagem } from '../lib/imagem.js'
 import { whatsappUrl } from '../constants.js'
 import { useIdioma } from '../i18n/idioma.jsx'
+import { urlSegura } from '../lib/urlSegura.js'
 
 const T = {
   pt: {
@@ -418,7 +419,8 @@ export default function AISupport() {
   // Navegação SPA via evento customizado
   useEffect(() => {
     const handleNavigate = (e) => {
-      const url = e.detail
+      const url = urlSegura(e.detail)
+      if (!url) return
       if (url.startsWith('/')) {
         navigate(url)
         // Se chat estiver minimizado, expande
@@ -580,7 +582,8 @@ HORA: ${new Date().toLocaleString('pt-PT')}`
       let aiFinal = aiContent
 
       aiFinal = aiFinal.replace(/\[LINK:([^|]+)\|([^\]]+)\]/g, (match, url, label) => {
-        links.push({ url, label })
+        const seguro = urlSegura(url)
+        if (seguro) links.push({ url: seguro, label })
         return ''
       })
 
@@ -789,6 +792,7 @@ HORA: ${new Date().toLocaleString('pt-PT')}`
                   <input
                     type="text"
                     value={inputValue}
+                    maxLength={2000}
                     onChange={(e) => setInputValue(e.target.value)}
                     onKeyDown={handleKeyDown}
                     placeholder={aiConfig.ativo ? c.placeholder : c.indisponivel}
