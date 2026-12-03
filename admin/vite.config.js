@@ -9,6 +9,17 @@ export default defineConfig(({ command }) => {
 
   return {
   plugins: [react(), tailwindcss()],
+  build: {
+    rollupOptions: {
+      output: {
+        // Bibliotecas em ficheiros próprios (ficam em cache entre deploys).
+        manualChunks(id) {
+          if (/node_modules[\\/](react|react-dom|scheduler|react-router|react-router-dom)[\\/]/.test(id)) return 'react'
+          if (/node_modules[\\/](recharts|d3-[a-z-]+|victory-vendor|lodash|recharts-scale|react-smooth|decimal\.js-light|eventemitter3|internmap)[\\/]/.test(id)) return 'graficos'
+        },
+      },
+    },
+  },
   server: {
     port: 5175,
     proxy: {

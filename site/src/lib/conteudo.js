@@ -87,7 +87,6 @@ export const CONTEUDO_PADRAO = {
   // (só faz merge de chaves presentes aqui) e o chat fica desativado.
   aiSupport: {
     ativo: false,
-    apiKey: '',
     model: 'nvidia/nemotron-3-ultra-550b-a55b',
     systemPrompt: '',
     mdInstructions: '',

@@ -716,7 +716,7 @@ export default function Site() {
 
           <div className="grid gap-4 sm:grid-cols-2">
             <Campo
-              label="API Key (NVIDIA)"
+              label="API Key (NVIDIA) — só para testar, não é guardada"
               value={dados.aiSupport.apiKey || ''}
               onChange={(v) => setValor('aiSupport', { apiKey: v })}
               placeholder="nvapi-xxxxxxxxxxxxxxxxxxxxxxxx"
@@ -765,6 +765,7 @@ export default function Site() {
             </div>
             <p className="mt-3 text-xs text-ink/55 leading-relaxed">
               Clica num modelo para selecionar. Precisas de uma <strong>API Key da NVIDIA</strong> (grátis em <a href="https://build.nvidia.com" target="_blank" rel="noreferrer" className="text-brand underline">build.nvidia.com</a>).
+              Por segurança a chave nunca é guardada no conteúdo do site (que é público): a do chat fica na variável <code>NVIDIA_API_KEY</code> do projeto do site na Vercel e a dos relatórios em <code>ADMIN_AI_API_KEY</code> no admin.
             </p>
           </div>
 

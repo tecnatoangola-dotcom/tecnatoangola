@@ -4,6 +4,7 @@ import { useAuth } from '../lib/authContext.js'
 import { track } from '../lib/track.js'
 import { useSeo } from '../lib/seo.jsx'
 import { useIdioma } from '../i18n/idioma.jsx'
+import PasswordInput from '../components/PasswordInput.jsx'
 
 const T = {
   pt: {
@@ -183,9 +184,8 @@ export default function Registar() {
         <label className="mt-5 mb-1.5 block text-sm font-semibold text-ink/80" htmlFor="password">
           {c.password}
         </label>
-        <input
+        <PasswordInput
           id="password"
-          type="password"
           required
           autoComplete="new-password"
           value={password}

@@ -134,15 +134,32 @@ function verifyPassword(password, admin) {
   return !IS_PRODUCTION && typeof admin.password === 'string' && safeEqual(password, admin.password)
 }
 
+// Limites de tentativas: por IP+email (8) e por IP no total (30), para que
+// trocar de email não permita adivinhar palavras-passe sem limite.
+// Em memória: em serverless vale por instância — é uma barreira extra,
+// a defesa principal continua a ser o hash scrypt das palavras-passe.
+const LOGIN_MAX_POR_IP = 30
 function loginKey(req) { return `${req.ip}:${String(req.body?.email || '').toLowerCase()}` }
-function mayAttemptLogin(req) {
-  const record = loginAttempts.get(loginKey(req))
-  return !record || record.until < Date.now() || record.count < LOGIN_MAX_ATTEMPTS
+function ipKey(req) { return `ip:${req.ip}` }
+function excedeu(key, max) {
+  const record = loginAttempts.get(key)
+  return Boolean(record && record.until >= Date.now() && record.count >= max)
 }
-function failedLogin(req) {
-  const key = loginKey(req); const current = loginAttempts.get(key)
+function mayAttemptLogin(req) {
+  return !excedeu(loginKey(req), LOGIN_MAX_ATTEMPTS) && !excedeu(ipKey(req), LOGIN_MAX_POR_IP)
+}
+function contarFalha(key) {
+  const current = loginAttempts.get(key)
   const count = current?.until > Date.now() ? current.count + 1 : 1
   loginAttempts.set(key, { count, until: Date.now() + LOGIN_WINDOW_MS })
+}
+function failedLogin(req) {
+  contarFalha(loginKey(req))
+  contarFalha(ipKey(req))
+  if (loginAttempts.size > 10_000) {
+    const agora = Date.now()
+    for (const [k, v] of loginAttempts) if (v.until < agora) loginAttempts.delete(k)
+  }
 }
 function clearLoginAttempts(req) { loginAttempts.delete(loginKey(req)) }
 
@@ -166,7 +183,9 @@ function asyncRoute(handler) {
   return (req, res) => {
     Promise.resolve(handler(req, res)).catch((error) => {
       console.error('[TECNATO-ADMIN]', error)
-      if (!res.headersSent) res.status(500).json({ error: error.message || 'Erro interno.' })
+      if (!res.headersSent) {
+        res.status(500).json({ error: IS_PRODUCTION ? 'Erro interno. Tenta novamente.' : error.message || 'Erro interno.' })
+      }
     })
   }
 }
@@ -410,13 +429,12 @@ app.post('/api/login', (req, res) => {
     return res.status(401).json({ error: 'Credenciais inválidas.' })
   }
   clearLoginAttempts(req)
-  // Netlify Functions: cookie path '/' para funcionar em todo o site
-  // sameSite: 'lax' permite cookies cross-site em redirects (Netlify Functions)
-  const isNetlify = process.env.NETLIFY === 'true' || process.env.AWS_LAMBDA_FUNCTION_NAME
+  // O painel e a API estão no mesmo domínio: 'strict' impede que outro site
+  // (incluindo outros subdomínios) faça pedidos com a sessão do admin.
   res.cookie('tec_admin_session', signToken(admin), {
     httpOnly: true,
     secure: IS_PRODUCTION,
-    sameSite: IS_PRODUCTION ? 'lax' : 'strict',
+    sameSite: 'strict',
     maxAge: 12 * 3600_000,
     path: '/',
   })
@@ -425,7 +443,7 @@ app.post('/api/login', (req, res) => {
 
 app.get('/api/me', requireAdmin, (req, res) => res.json({ admin: req.admin }))
 app.post('/api/logout', (_req, res) => {
-  res.clearCookie('tec_admin_session', { httpOnly: true, secure: IS_PRODUCTION, sameSite: IS_PRODUCTION ? 'lax' : 'strict', path: '/' })
+  res.clearCookie('tec_admin_session', { httpOnly: true, secure: IS_PRODUCTION, sameSite: 'strict', path: '/' })
   res.status(204).end()
 })
 
@@ -595,6 +613,25 @@ app.delete(
 const SITE_CHAVES = ['hero', 'galeria', 'candidatura', 'quem_somos', 'parceiros', 'popup', 'aiSupport']
 const SITE_TIPOS = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'image/svg+xml': 'svg' }
 
+// site_conteudo é lida publicamente pelo site — nunca pode conter segredos.
+// A chave da IA do site vive em NVIDIA_API_KEY (Vercel) e a do admin em ADMIN_AI_API_KEY.
+const CAMPO_SECRETO = /api[-_]?key|secret|password|token/i
+function semSegredos(valor) {
+  if (Array.isArray(valor)) return valor.map(semSegredos)
+  if (valor && typeof valor === 'object') {
+    const limpo = {}
+    for (const [k, v] of Object.entries(valor)) if (!CAMPO_SECRETO.test(k)) limpo[k] = semSegredos(v)
+    return limpo
+  }
+  return valor
+}
+
+// SVG pode conter JavaScript: só aceitamos ilustrações sem scripts nem eventos.
+function svgPerigoso(buffer) {
+  const t = buffer.toString('utf8').toLowerCase()
+  return /<script|<foreignobject|<iframe|<embed|<object|\son[a-z]+\s*=|javascript:|data:text\/html|<!entity/.test(t)
+}
+
 app.get(
   '/api/site',
   requireAdmin,
@@ -623,10 +660,10 @@ app.put(
   asyncRoute(async (req, res) => {
     const chave = String(req.params.chave)
     if (!SITE_CHAVES.includes(chave)) return res.status(400).json({ error: 'Secção desconhecida.' })
-    const valor = req.body?.valor
-    if (!valor || typeof valor !== 'object' || Array.isArray(valor)) {
+    if (!req.body?.valor || typeof req.body.valor !== 'object' || Array.isArray(req.body.valor)) {
       return res.status(400).json({ error: 'Conteúdo inválido.' })
     }
+    const valor = semSegredos(req.body.valor)
     if (JSON.stringify(valor).length > 200_000) {
       return res.status(400).json({ error: 'Conteúdo demasiado grande.' })
     }
@@ -663,6 +700,9 @@ app.post(
     // 3 MB de ficheiro → ~4 MB de JSON, com margem de segurança.
     if (buffer.length > 3_000_000) {
       return res.status(400).json({ error: 'Ficheiro demasiado grande (máx. 3 MB).' })
+    }
+    if (ext === 'svg' && svgPerigoso(buffer)) {
+      return res.status(400).json({ error: 'SVG recusado: contém scripts ou código activo.' })
     }
     const nomeSeguro = String(nome || 'ficheiro')
       .replace(/\.[a-zA-Z0-9]{1,5}$/, '')
@@ -853,6 +893,13 @@ async function chamarNVIDIA({ apiKey, model, messages, maxTokens = 2000, tempera
 
 app.post(
   '/api/ai-chat',
+  (req, res, next) => {
+    // Em produção o chat do site é servido por site/api/ai-chat.mjs (chave no servidor).
+    // Esta rota só existe para o proxy de desenvolvimento: fechada em produção para
+    // não servir de relay público nem encher os relatórios com conversas falsas.
+    if (IS_PRODUCTION) return res.status(404).json({ error: 'Não encontrado.' })
+    next()
+  },
   asyncRoute(async (req, res) => {
     const { message, history, systemPrompt, apiKey, model, temperature, maxTokens, stream, sessaoId, visitanteId, pagina } = req.body || {}
     if (!message || !apiKey || !model) {
@@ -1460,12 +1507,10 @@ app.get(
   }),
 )
 
-app.get('/api/health', (_req, res) =>
-  res.json({ ok: true, service: Boolean(sb), admins: ADMINS.length }),
-)
+app.get('/api/health', (_req, res) => res.json({ ok: true, service: Boolean(sb) }))
 
 // Diagnóstico das variáveis de ambiente — não expõe segredos, só diz o que está OK.
-app.get('/api/diagnostico', (_req, res) =>
+app.get('/api/diagnostico', requireAdmin, (_req, res) =>
   res.json({
     ok: true,
     servico: 'tecnato-admin',

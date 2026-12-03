@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react'
 import { useConteudo } from '../lib/conteudo.js'
 import { useIdioma } from '../i18n/idioma.jsx'
+import { urlSegura } from '../lib/urlSegura.js'
 
 const T = {
   pt: {
@@ -118,7 +119,8 @@ export function SitePopup() {
     }
   }
 
-  const { titulo, descricao, imagemUrl, youtubeUrl, botaoTexto, botaoLink } = popup.conteudo
+  const { titulo, descricao, imagemUrl, youtubeUrl, botaoTexto } = popup.conteudo
+  const botaoLink = urlSegura(popup.conteudo.botaoLink)
 
   // Detecta se é YouTube
   const isYouTube = youtubeUrl && (youtubeUrl.includes('youtube.com') || youtubeUrl.includes('youtu.be'))
@@ -190,7 +192,7 @@ export function SitePopup() {
             <a
               href={botaoLink}
               target="_blank"
-              rel="noreferrer"
+              rel="noopener noreferrer"
               className="mt-5 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-ink px-5 py-3.5 font-mono text-[11px] tracking-[0.1em] uppercase text-white transition-colors hover:bg-brand hover:text-ink sm:w-auto"
             >
               {botaoTexto}
