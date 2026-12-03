@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom'
 import { useAuth } from '../lib/authContext.js'
 import { useSeo } from '../lib/seo.jsx'
 import { useIdioma } from '../i18n/idioma.jsx'
+import PasswordInput from '../components/PasswordInput.jsx'
 
 const T = {
   pt: {
@@ -112,9 +113,8 @@ export default function Entrar() {
         <label className="mt-5 mb-1.5 block text-sm font-semibold text-ink/80" htmlFor="password">
           {c.password}
         </label>
-        <input
+        <PasswordInput
           id="password"
-          type="password"
           required
           autoComplete="current-password"
           value={password}

@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom'
 import { useAuth } from '../lib/authContext.js'
 import { useSeo } from '../lib/seo.jsx'
 import { useIdioma } from '../i18n/idioma.jsx'
+import PasswordInput from '../components/PasswordInput.jsx'
 
 const LOGO = 'https://res.cloudinary.com/ltei8lqg/image/upload/v1792513477/TECNATO.png'
 
@@ -203,9 +204,8 @@ export default function Redefinir() {
               <label htmlFor="pass1" className="text-sm font-semibold">
                 {c.novaPassword}
               </label>
-              <input
+              <PasswordInput
                 id="pass1"
-                type="password"
                 required
                 value={password}
                 onChange={(event) => setPassword(event.target.value)}
@@ -216,9 +216,8 @@ export default function Redefinir() {
               <label htmlFor="pass2" className="text-sm font-semibold">
                 {c.confirmarPassword}
               </label>
-              <input
+              <PasswordInput
                 id="pass2"
-                type="password"
                 required
                 value={confirmar}
                 onChange={(event) => setConfirmar(event.target.value)}

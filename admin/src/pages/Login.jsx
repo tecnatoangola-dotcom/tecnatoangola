@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { setSession } from '../api.js'
+import PasswordInput from '../components/PasswordInput.jsx'
 
 export default function Login() {
   const navigate = useNavigate()
@@ -69,9 +70,8 @@ export default function Login() {
             <label htmlFor="password" className="mb-1.5 block text-xs font-semibold text-white/70">
               Palavra-passe
             </label>
-            <input
+            <PasswordInput
               id="password"
-              type="password"
               required
               autoComplete="current-password"
               value={password}

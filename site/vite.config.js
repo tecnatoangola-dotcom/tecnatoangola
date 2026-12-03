@@ -174,6 +174,20 @@ export default defineConfig(({ command }) => {
       },
     }),
   ],
+  build: {
+    rolldownOptions: {
+      output: {
+        // Bibliotecas em ficheiros próprios: mudam pouco, por isso ficam em
+        // cache no browser entre deploys e o ficheiro principal fica pequeno.
+        codeSplitting: {
+          groups: [
+            { name: 'react', test: /node_modules[\\/](react|react-dom|scheduler|react-router|react-router-dom)[\\/]/, priority: 20 },
+            { name: 'supabase', test: /node_modules[\\/]@supabase[\\/]/, priority: 10 },
+          ],
+        },
+      },
+    },
+  },
   server: {
     port: 5176,
     proxy: {

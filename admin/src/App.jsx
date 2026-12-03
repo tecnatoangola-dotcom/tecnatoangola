@@ -1,13 +1,15 @@
-import { useEffect, useState } from 'react'
+import { lazy, Suspense, useEffect, useState } from 'react'
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
 import Layout from './components/Layout.jsx'
 import { api, clearSession, setSession } from './api.js'
-import Candidaturas from './pages/Candidaturas.jsx'
-import Dashboard from './pages/Dashboard.jsx'
 import Login from './pages/Login.jsx'
-import Relatorios from './pages/Relatorios.jsx'
-import Site from './pages/Site.jsx'
-import Usuarios from './pages/Usuarios.jsx'
+
+// Cada página do painel é descarregada só quando é aberta.
+const Candidaturas = lazy(() => import('./pages/Candidaturas.jsx'))
+const Dashboard = lazy(() => import('./pages/Dashboard.jsx'))
+const Relatorios = lazy(() => import('./pages/Relatorios.jsx'))
+const Site = lazy(() => import('./pages/Site.jsx'))
+const Usuarios = lazy(() => import('./pages/Usuarios.jsx'))
 
 function Protected({ children }) {
   const [state, setState] = useState('loading')
@@ -32,6 +34,7 @@ function Protected({ children }) {
 export default function App() {
   return (
     <BrowserRouter>
+      <Suspense fallback={<div className="min-h-screen bg-ink" aria-busy="true" />}>
       <Routes>
         <Route path="/login" element={<Login />} />
         <Route
@@ -49,6 +52,7 @@ export default function App() {
         </Route>
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
+      </Suspense>
     </BrowserRouter>
   )
 }

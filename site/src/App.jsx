@@ -1,4 +1,4 @@
-import { useEffect } from 'react'
+import { lazy, Suspense, useEffect } from 'react'
 import { BrowserRouter, Route, Routes } from 'react-router-dom'
 import { SitePopup } from './components/FloatingYouTubeButton.jsx'
 import AISupport from './components/AISupport.jsx'
@@ -10,22 +10,25 @@ import { AuthProvider } from './lib/auth.jsx'
 import { ConteudoProvider } from './lib/conteudo.jsx'
 import { IdiomaProvider } from './i18n/idioma.jsx'
 import { track, trackOnce } from './lib/track.js'
-import AreasPage from './pages/AreasPage.jsx'
-import CandidaturaPage from './pages/CandidaturaPage.jsx'
-import ComoFuncionaPage from './pages/ComoFuncionaPage.jsx'
-import Confirmacao from './pages/Confirmacao.jsx'
-import Entrar from './pages/Entrar.jsx'
-import FaqPage from './pages/FaqPage.jsx'
 import Home from './pages/Home.jsx'
-import NotFound from './pages/NotFound.jsx'
-import ParticiparPage from './pages/ParticiparPage.jsx'
-import Perfil from './pages/Perfil.jsx'
-import PoliticaPrivacidade from './pages/PoliticaPrivacidade.jsx'
-import ProjectoPage from './pages/ProjectoPage.jsx'
-import QuemSomos from './pages/QuemSomos.jsx'
-import Recuperar from './pages/Recuperar.jsx'
-import Redefinir from './pages/Redefinir.jsx'
-import Registar from './pages/Registar.jsx'
+
+// Páginas carregadas sob demanda: a Home vai no ficheiro principal, o resto
+// só é descarregado quando o visitante abre essa página.
+const AreasPage = lazy(() => import('./pages/AreasPage.jsx'))
+const CandidaturaPage = lazy(() => import('./pages/CandidaturaPage.jsx'))
+const ComoFuncionaPage = lazy(() => import('./pages/ComoFuncionaPage.jsx'))
+const Confirmacao = lazy(() => import('./pages/Confirmacao.jsx'))
+const Entrar = lazy(() => import('./pages/Entrar.jsx'))
+const FaqPage = lazy(() => import('./pages/FaqPage.jsx'))
+const NotFound = lazy(() => import('./pages/NotFound.jsx'))
+const ParticiparPage = lazy(() => import('./pages/ParticiparPage.jsx'))
+const Perfil = lazy(() => import('./pages/Perfil.jsx'))
+const PoliticaPrivacidade = lazy(() => import('./pages/PoliticaPrivacidade.jsx'))
+const ProjectoPage = lazy(() => import('./pages/ProjectoPage.jsx'))
+const QuemSomos = lazy(() => import('./pages/QuemSomos.jsx'))
+const Recuperar = lazy(() => import('./pages/Recuperar.jsx'))
+const Redefinir = lazy(() => import('./pages/Redefinir.jsx'))
+const Registar = lazy(() => import('./pages/Registar.jsx'))
 
 function Analytics() {
   useEffect(() => {
@@ -49,6 +52,7 @@ export default function App() {
             <ScrollToTop />
             <Header />
             <main>
+              <Suspense fallback={<div className="min-h-[60vh]" aria-busy="true" />}>
               <Routes>
                 <Route path="/" element={<Home />} />
                 <Route path="/projecto" element={<ProjectoPage />} />
@@ -67,6 +71,7 @@ export default function App() {
                 <Route path="/confirmacao" element={<Confirmacao />} />
                 <Route path="*" element={<NotFound />} />
               </Routes>
+              </Suspense>
             </main>
             <Footer />
             <MobileCtaBar />
