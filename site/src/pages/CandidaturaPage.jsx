@@ -1,6 +1,5 @@
 import { useMemo, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { whatsappUrl } from '../constants.js'
 import { useAuth } from '../lib/authContext.js'
 import {
   FOTO_MAX_MB,
@@ -23,13 +22,6 @@ const T = {
     seoTitulo: 'Candidatura — apresente o teu projecto',
     seoDescricao:
       'Submete a tua candidatura em vídeo e fotografia ao TECNATO: gestão, administração, ciência, inovação, empreendedorismo e tecnologia. Sê visto e representa o teu município.',
-    canalPergunta: 'Como queres enviar o vídeo? *',
-    canalPlataformaTitulo: 'Enviar na plataforma',
-    canalPlataformaTexto:
-      'O vídeo fica guardado na nossa nuvem e acompanhas o estado no teu perfil.',
-    canalWhatsappTitulo: 'Enviar por WhatsApp',
-    canalWhatsappTexto: 'Preferes falar? Envias o vídeo directamente na nossa conversa.',
-    canalDica: 'Escolhe acima como queres enviar o vídeo para continuares.',
     aValidar: 'A validar o vídeo…',
     aEnviarFoto: (progresso) => `A enviar a foto da equipa… ${progresso}%`,
     aEnviarVideo: (progresso) => `A enviar o vídeo para a nuvem… ${progresso}%`,
@@ -66,43 +58,13 @@ const T = {
     titulo1: 'Apresenta a tua equipa e o teu ',
     destaque: 'projecto',
     titulo2: '.',
-    introAntes: 'O ',
-    introDepois:
-      ' é uma plataforma de identificação, valorização e visibilidade de talentos, projectos e iniciativas nas áreas da Gestão, Administração, Ciência, Inovação, Empreendedorismo, Tecnologia e outras áreas do conhecimento e da criatividade humana.',
-    envio1: 'Escolhe como queres enviar o ',
-    envioVideo: 'vídeo',
-    envio2: ' (até ',
-    envio3: ' min) e a ',
-    envioFoto: 'foto da equipa',
-    envio4:
-      ' — os dois são obrigatórios. Na plataforma, os ficheiros ficam guardados na nossa nuvem e recebes um código de referência no fim.',
+    intro: (minutos) =>
+      `Preenche o formulário e junta o vídeo (até ${minutos} min) e a foto da equipa. No fim recebes um código de referência.`,
     videoTitulo: 'Vídeo TECNATO',
     etiquetaVideo: 'Mostra quem és',
     silenciar: 'Silenciar',
     ligarSom: 'Ligar som',
     legendaVideo: 'O próximo vídeo a ser visto pode ser o teu.',
-    statVideo: 'Vídeo',
-    statVideoTamanho: 'Vídeo (tamanho)',
-    statFoto: 'Foto da equipa',
-    statFormatos: 'Formatos',
-    ateMin: (minutos) => `Até ${minutos} min`,
-    ateMb: (megas) => `Até ${megas} MB`,
-    formatosValor: 'Vídeo + JPG, PNG',
-    whatsappTitulo: 'Enviar por WhatsApp',
-    whatsappPasso1: '1. Abre a nossa conversa no WhatsApp.',
-    whatsappPasso2: (minutos) => `2. Envia o vídeo (até ${minutos} min) `,
-    whatsappPasso2Destaque: 'e a foto da equipa',
-    whatsappPasso2Fim: ' com a mensagem inicial.',
-    whatsappPasso3: '3. A equipa do TECNATO confirma a recepção e indica os próximos passos.',
-    whatsappAbrir: 'Abrir conversa no WhatsApp',
-    prefiroPlataforma: 'Prefiro enviar na plataforma',
-    avisoConta1:
-      'Não precisas de conta para enviar — mas sem conta não consegues acompanhar o estado da candidatura. ',
-    avisoContaCriar: 'Cria conta',
-    avisoContaMeio: ' ou ',
-    avisoContaEntrar: 'entra',
-    avisoContaFim:
-      ' para ficares a acompanhar a verificação e a aprovação no teu perfil.',
     equipaLabel: 'Nome da equipa *',
     equipaPlaceholder: 'Ex.: Equipa KixiCasa',
     projectoLabel: 'Nome do projecto *',
@@ -152,13 +114,6 @@ const T = {
     seoTitulo: 'Application — present your project',
     seoDescricao:
       'Submit your application by video and photo to TECNATO: management, administration, science, innovation, entrepreneurship and technology. Be seen and represent your municipality.',
-    canalPergunta: 'How do you want to send the video? *',
-    canalPlataformaTitulo: 'Send on the platform',
-    canalPlataformaTexto:
-      'The video is stored in our cloud and you can follow its status in your profile.',
-    canalWhatsappTitulo: 'Send via WhatsApp',
-    canalWhatsappTexto: 'Prefer to talk? Send the video directly in our conversation.',
-    canalDica: 'Choose above how you want to send the video to continue.',
     aValidar: 'Validating the video…',
     aEnviarFoto: (progresso) => `Uploading the team photo… ${progresso}%`,
     aEnviarVideo: (progresso) => `Uploading the video to the cloud… ${progresso}%`,
@@ -195,42 +150,13 @@ const T = {
     titulo1: 'Present your team and your ',
     destaque: 'project',
     titulo2: '.',
-    introAntes: '',
-    introDepois:
-      ' is a platform for identifying, valuing and giving visibility to talent, projects and initiatives in the fields of Management, Administration, Science, Innovation, Entrepreneurship, Technology and other areas of knowledge and human creativity.',
-    envio1: 'Choose how you want to send the ',
-    envioVideo: 'video',
-    envio2: ' (up to ',
-    envio3: ' min) and the ',
-    envioFoto: 'team photo',
-    envio4:
-      ' — both are required. On the platform, the files are stored in our cloud and you receive a reference code at the end.',
+    intro: (minutos) =>
+      `Fill in the form and add the video (up to ${minutos} min) and the team photo. At the end you get a reference code.`,
     videoTitulo: 'TECNATO video',
     etiquetaVideo: 'Show who you are',
     silenciar: 'Mute',
     ligarSom: 'Turn on sound',
     legendaVideo: 'The next video to be watched could be yours.',
-    statVideo: 'Video',
-    statVideoTamanho: 'Video (size)',
-    statFoto: 'Team photo',
-    statFormatos: 'Formats',
-    ateMin: (minutos) => `Up to ${minutos} min`,
-    ateMb: (megas) => `Up to ${megas} MB`,
-    formatosValor: 'Video + JPG, PNG',
-    whatsappTitulo: 'Send via WhatsApp',
-    whatsappPasso1: '1. Open our WhatsApp conversation.',
-    whatsappPasso2: (minutos) => `2. Send the video (up to ${minutos} min) `,
-    whatsappPasso2Destaque: 'and the team photo',
-    whatsappPasso2Fim: ' with the opening message.',
-    whatsappPasso3: '3. The TECNATO team confirms receipt and explains the next steps.',
-    whatsappAbrir: 'Open WhatsApp conversation',
-    prefiroPlataforma: 'I prefer to send on the platform',
-    avisoConta1:
-      'You do not need an account to apply — but without one you cannot follow the status of your application. ',
-    avisoContaCriar: 'Create an account',
-    avisoContaMeio: ' or ',
-    avisoContaEntrar: 'sign in',
-    avisoContaFim: ' to follow the verification and approval in your profile.',
     equipaLabel: 'Team name *',
     equipaPlaceholder: 'e.g. Team KixiCasa',
     projectoLabel: 'Project name *',
@@ -327,55 +253,6 @@ function formatSize(bytes) {
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`
 }
 
-function ChannelChoice({ value, onChange, c }) {
-  const options = [
-    {
-      id: 'plataforma',
-      title: c.canalPlataformaTitulo,
-      text: c.canalPlataformaTexto,
-    },
-    {
-      id: 'whatsapp',
-      title: c.canalWhatsappTitulo,
-      text: c.canalWhatsappTexto,
-    },
-  ]
-
-  return (
-    <div className="mt-8">
-      <p className={LABEL_CLASS}>{c.canalPergunta}</p>
-      <div className="grid gap-3 sm:grid-cols-2">
-        {options.map((option) => {
-          const active = value === option.id
-          return (
-            <button
-              key={option.id}
-              type="button"
-              onClick={() => onChange(option.id)}
-              aria-pressed={active}
-              className={`rounded-2xl border-2 p-4 text-left transition-colors ${
-                active ? 'border-ink bg-white' : 'border-line bg-white/60 hover:border-ink/40'
-              }`}
-            >
-              <span className="flex items-center gap-2.5">
-                <span
-                  className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full border-2 ${
-                    active ? 'border-ink' : 'border-line'
-                  }`}
-                >
-                  {active && <span className="h-2.5 w-2.5 rounded-full bg-brand" />}
-                </span>
-                <span className="text-sm font-semibold">{option.title}</span>
-              </span>
-              <span className="mt-2 block text-xs leading-relaxed text-ink/65">{option.text}</span>
-            </button>
-          )
-        })}
-      </div>
-    </div>
-  )
-}
-
 export default function CandidaturaPage() {
   const { lang } = useIdioma()
   const c = T[lang]
@@ -391,7 +268,6 @@ export default function CandidaturaPage() {
   const [somLigado, setSomLigado] = useState(false)
   const figureVideoRef = useRef(null)
   const navigate = useNavigate()
-  const [channel, setChannel] = useState(null)
   const [form, setForm] = useState(EMPTY_FORM)
   const [video, setVideo] = useState(null)
   const [videoDuration, setVideoDuration] = useState(null)
@@ -600,7 +476,6 @@ export default function CandidaturaPage() {
   }
 
   function reset() {
-    setChannel(null)
     setForm(EMPTY_FORM)
     setVideo(null)
     setVideoDuration(null)
@@ -689,7 +564,7 @@ export default function CandidaturaPage() {
         {c.inicio}
       </Link>
 
-      <div className="mt-8 grid gap-10 lg:grid-cols-2 lg:gap-16">
+      <div className="mt-8 grid gap-8 lg:grid-cols-2 lg:gap-x-16 lg:gap-y-8">
         <div>
           <p className="section-label text-ink/55">{c.etiqueta}</p>
           <h1 className="mt-5 text-4xl leading-[0.92] font-semibold tracking-[-0.055em] sm:text-5xl">
@@ -698,24 +573,17 @@ export default function CandidaturaPage() {
             {c.titulo2}
           </h1>
           <p className="mt-6 max-w-xl text-base leading-relaxed text-ink/70">
-            {c.introAntes}
-            <strong>TECNATO</strong>
-            {c.introDepois}
+            {c.intro(MAX_DURATION_SECONDS / 60)}
           </p>
-          <p className="mt-3 max-w-xl text-base leading-relaxed text-ink/70">
-            {c.envio1}
-            <strong>{c.envioVideo}</strong>
-            {c.envio2}
-            {MAX_DURATION_SECONDS / 60}
-            {c.envio3}
-            <strong>{c.envioFoto}</strong>
-            {c.envio4}
-          </p>
+        </div>
+
+        {/* No telemóvel o vídeo promocional vem depois do formulário */}
+        <div className="order-last lg:order-none">
           {(() => {
             const videoCandidatura = fonteVideo(conteudo.candidatura.videoUrl)
             if (!videoCandidatura) return null
             return (
-              <figure ref={figureVideoRef} className="relative mt-8 overflow-hidden border border-line bg-ink">
+              <figure ref={figureVideoRef} className="relative overflow-hidden border border-line bg-ink">
                 {videoCandidatura.tipo === 'iframe' ? (
                   <iframe
                     src={videoCandidatura.src}
@@ -752,96 +620,20 @@ export default function CandidaturaPage() {
           })()}
         </div>
 
-        <div>
-          <ul className="grid grid-cols-2 gap-3">
-            {[
-              [c.statVideo, c.ateMin(MAX_DURATION_SECONDS / 60)],
-              [c.statVideoTamanho, c.ateMb(MAX_SIZE_MB)],
-              [c.statFoto, c.ateMb(FOTO_MAX_MB)],
-              [c.statFormatos, c.formatosValor],
-            ].map(([label, value]) => (
-              <li key={label} className="border border-line bg-white px-4 py-3">
-                <p className="font-mono text-[10px] tracking-[0.12em] text-ink/50 uppercase">
-                  {label}
-                </p>
-                <p className="mt-1 text-sm font-semibold">{value}</p>
-              </li>
-            ))}
-          </ul>
-
-          <ChannelChoice
-            c={c}
-            value={channel}
-            onChange={(value) => {
-              setChannel(value)
-              if (value === 'whatsapp') track('candidatura_whatsapp')
-            }}
-          />
-
-          {channel === null && <p className="mt-5 text-sm text-ink/55">{c.canalDica}</p>}
-        </div>
-      </div>
-
-      <div className="mt-10 max-w-3xl">
-
+        <div className="lg:col-start-2 lg:row-span-2 lg:row-start-1">
       {submitError && (
         <div
           role="alert"
-          className="mt-6 rounded-xl border border-red-300 bg-red-50 px-4 py-3.5 text-sm text-red-800"
+          className="mb-6 rounded-xl border border-red-300 bg-red-50 px-4 py-3.5 text-sm text-red-800"
         >
           {submitError}
         </div>
       )}
 
-      {channel === 'whatsapp' && (
-        <div className="mt-6 rounded-2xl border border-line bg-white p-5 sm:p-6">
-          <h2 className="text-lg font-semibold">{c.whatsappTitulo}</h2>
-          <ol className="mt-3 space-y-2 text-sm leading-relaxed text-ink/70">
-            <li>{c.whatsappPasso1}</li>
-            <li>
-              {c.whatsappPasso2(MAX_DURATION_SECONDS / 60)}
-              <strong>{c.whatsappPasso2Destaque}</strong>
-              {c.whatsappPasso2Fim}
-            </li>
-            <li>{c.whatsappPasso3}</li>
-          </ol>
-          <a
-            href={whatsappUrl(lang)}
-            target="_blank"
-            rel="noreferrer"
-            className="mt-5 flex min-h-12 w-full items-center justify-center rounded-full bg-ink px-6 py-3.5 text-sm font-semibold text-white"
-          >
-            {c.whatsappAbrir}
-          </a>
-          <button
-            type="button"
-            onClick={() => setChannel('plataforma')}
-            className="mt-3 flex min-h-12 w-full items-center justify-center rounded-full border border-ink/25 px-6 py-3.5 text-sm font-semibold"
-          >
-            {c.prefiroPlataforma}
-          </button>
-        </div>
-      )}
-
-      {channel === 'plataforma' && !user && (
-        <div className="mt-6 rounded-2xl border border-line bg-white p-4 text-sm leading-relaxed text-ink/70 sm:p-5">
-          {c.avisoConta1}
-          <Link to="/registar" className="font-semibold text-ink underline underline-offset-2">
-            {c.avisoContaCriar}
-          </Link>
-          {c.avisoContaMeio}
-          <Link to="/entrar" className="font-semibold text-ink underline underline-offset-2">
-            {c.avisoContaEntrar}
-          </Link>
-          {c.avisoContaFim}
-        </div>
-      )}
-
-      {channel === 'plataforma' && (
         <form
           onSubmit={handleSubmit}
           noValidate
-          className="mt-6 rounded-2xl border border-line bg-white p-5 sm:p-7"
+          className="rounded-2xl border border-line bg-white p-5 sm:p-7"
         >
           <div className="grid gap-5 sm:grid-cols-2">
             <div className="sm:col-span-1">
@@ -1102,7 +894,7 @@ export default function CandidaturaPage() {
             {c.rodape2}
           </p>
         </form>
-      )}
+        </div>
       </div>
     </section>
   )
