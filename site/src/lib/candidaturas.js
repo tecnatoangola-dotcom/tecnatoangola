@@ -1,7 +1,7 @@
 import { BUCKET, isSupabaseConfigured, supabase } from './supabase.js'
 
 export const MAX_DURATION_SECONDS = 60 // 1 minuto
-export const MAX_SIZE_MB = Number(import.meta.env.VITE_MAX_VIDEO_MB) || 30
+export const MAX_SIZE_MB = Number(import.meta.env.VITE_MAX_VIDEO_MB) || 50
 export const FOTO_MAX_MB = 10
 
 export const STATUS_LABELS = {
