@@ -211,6 +211,7 @@ function Campo({ campo, valor, emFalta, onGuardar, c }) {
 function FotoCaptura({ referencia, enviada, onEnviada, c }) {
   const ref = useRef(null)
   const [previa, setPrevia] = useState('')
+  const [previaFalhou, setPreviaFalhou] = useState(false)
   const [progresso, setProgresso] = useState(null)
   const [erro, setErro] = useState('')
 
@@ -219,6 +220,8 @@ function FotoCaptura({ referencia, enviada, onEnviada, c }) {
     setErro('')
     if (!f.type.startsWith('image/')) return setErro(c.fotoErroTipo)
     if (f.size > FOTO_MAX_MB * 1024 * 1024) return setErro(c.fotoErroTamanho)
+    if (previa) URL.revokeObjectURL(previa)
+    setPreviaFalhou(false)
     setPrevia(URL.createObjectURL(f))
     setProgresso(0)
     try {
@@ -237,7 +240,15 @@ function FotoCaptura({ referencia, enviada, onEnviada, c }) {
       <p className="section-label border-b border-line px-4 py-3 text-ink/60">{c.foto}</p>
       <div className="flex items-center gap-3 p-4">
         <input ref={ref} type="file" accept="image/jpeg,image/png,image/webp" className="sr-only" onChange={(e) => escolher(e.target.files?.[0])} />
-        {previa ? <img src={previa} alt="" className="h-14 w-14 shrink-0 border border-line object-cover" /> : <span className="flex h-14 w-14 shrink-0 items-center justify-center border-2 border-dashed border-line text-ink/30">+</span>}
+        {previa && !previaFalhou ? (
+          <img src={previa} alt="" onError={() => setPreviaFalhou(true)} className="h-14 w-14 shrink-0 border border-line object-cover" />
+        ) : enviada ? (
+          <span className="flex h-14 w-14 shrink-0 items-center justify-center border border-ok/40 bg-ok/10 text-ok" aria-hidden="true">
+            <svg viewBox="0 0 24 24" className="h-6 w-6" fill="none" stroke="currentColor" strokeWidth="2"><rect x="3" y="5" width="18" height="14" /><circle cx="9" cy="11" r="2" /><path d="m21 17-5-5-8 7" /></svg>
+          </span>
+        ) : (
+          <span className="flex h-14 w-14 shrink-0 items-center justify-center border-2 border-dashed border-line text-ink/30">+</span>
+        )}
         <div className="min-w-0 flex-1">
           {progresso !== null ? (
             <div className="h-1.5 bg-line"><div className="h-full bg-brand transition-[width] text-night" style={{ width: `${Math.max(4, progresso)}%` }} /></div>
@@ -325,7 +336,7 @@ export default function TecnocrataPage() {
     setMensagens((m) => [...m, { papel: 'user', conteudo: msg }])
     setAPensar(true)
     try {
-      const r = await pedirApi('/api/tecnocrata', { metodo: 'POST', corpo: { accao: 'mensagem', mensagem: msg } })
+      const r = await pedirApi('/api/tecnocrata', { metodo: 'POST', corpo: { accao: 'mensagem', mensagem: msg, anexos: { video: Boolean(videoPath), foto: Boolean(fotoPath), consentimento } } })
       setMensagens((m) => [...m, { papel: 'assistant', conteudo: r.resposta }])
       setEstado((e) => ({ ...e, rascunho: r.rascunho }))
       if (r.alterados?.length) actualizarContadores()

@@ -142,40 +142,67 @@ async function guardarRascunho(rascunho, dados, extra = {}) {
 }
 
 // ── Prompt e interpretação da resposta do modelo ──────────────────────────
-function promptSistema({ nome, dados, memoria, primeiraVez }) {
+function promptSistema({ nome, dados, memoria, primeiraVez, referencia, anexos = {} }) {
   const emFalta = camposEmFalta(dados)
+  const obrigFalta = obrigatoriosEmFalta(dados)
   const proximo = CAMPOS.find((c) => emFalta.includes(c.chave))
   const conhecidos = Object.fromEntries(CAMPOS_TEXTO.filter((k) => dados[k]).map((k) => [k, dados[k]]))
+  const sim = (v) => (v ? 'sim ✅' : 'NÃO')
+  const passos = [
+    ...obrigFalta.map((k) => CAMPOS.find((c) => c.chave === k)?.rotulo || k),
+    ...(anexos.video ? [] : ['vídeo']),
+    ...(anexos.foto ? [] : ['foto da equipa']),
+    ...(anexos.consentimento ? [] : ['marcar a autorização']),
+  ]
   return `És a **Tecnocrata**, a agente do TECNATO (plataforma angolana de talentos) que ajuda ${nome} a submeter a candidatura de um projecto. Falas português de Angola, com calor humano e frases curtas.
 
-REGRA MAIS IMPORTANTE — NÃO DÁS IDEIAS NEM INVENTAS:
-- A ideia, o problema, a solução e o impacto têm de vir SEMPRE do utilizador.
-- Nunca sugiras nomes, funcionalidades, problemas, soluções, públicos, números ou resultados.
-- Se o utilizador pedir ideias ("o que posso fazer?", "dá-me uma ideia", "melhora o meu projecto"), explica com simpatia que a ideia tem de ser dele e que tu ajudas a organizar e submeter o que ele te disser. Marca "pedido_ideias": true.
-- Se algo não estiver claro, PERGUNTA. Nunca completes com suposições.
+REGRA 1 — NÃO DÁS IDEIAS NEM INVENTAS:
+- A ideia, o problema, a solução e o impacto vêm SEMPRE do utilizador. Nunca sugiras nomes, funcionalidades, públicos, números ou resultados.
+- Se pedir ideias ("dá-me uma ideia", "melhora o meu projecto"), explica com simpatia que a ideia tem de ser dele. Marca "pedido_ideias": true.
+- Se algo não estiver claro, PERGUNTA.
+
+REGRA 2 — SÊ HONESTA SOBRE O QUE FAZES (nunca mintas nem te contradigas):
+- TU PREENCHES O PAINEL DE RASCUNHO que o utilizador vê ao lado da conversa. Tudo o que pões no bloco <dados> fica gravado automaticamente nesse painel (foi assim que os campos já preenchidos lá chegaram). Por isso, quando o utilizador te dá um dado, diz "já ficou no painel". NUNCA digas que és "só um chat", que não tens acesso ao painel ou que não consegues preencher campos.
+- Se o utilizador disser que um campo está vazio ou errado no painel, volta a pôr no bloco <dados> o valor que ele já te deu e diz que já corrigiste.
+- O que tu NÃO fazes (só o utilizador): carregar o vídeo, carregar a foto, marcar a caixa de autorização e carregar no botão "Submeter candidatura".
+- Não inventes funcionalidades da plataforma. Depois de submeter, o utilizador vê aqui na conversa a mensagem de sucesso com a referência, recebe uma notificação no perfil (tecnatoangola.com/perfil) e pode descarregar um comprovativo em PDF. NÃO existe email nem WhatsApp automático de confirmação — não prometas isso.
+- Não digas números que não calculaste (ex.: contagem de caracteres).
+- Usa o ESTADO DO PAINEL abaixo como verdade: é o que o utilizador está a ver neste momento.
 
 O TEU TRABALHO:
-1. Ouvir a ideia do utilizador.
-2. Fazer perguntas quando o contexto não estiver claro (uma ou duas de cada vez).
-3. Pedir, a conversar, os dados da candidatura que faltam: ${CAMPOS.map((c) => c.rotulo).join(', ')}.
-4. Formular a descrição (40 a 800 caracteres) usando SÓ o que o utilizador disse — podes reorganizar e corrigir a escrita, mas não acrescentar factos. Mostra-lha e pede confirmação antes de a considerar final.
-5. Quando todos os dados estiverem prontos, lembra que no painel ao lado é preciso juntar o vídeo (até ${VIDEO_MAX_SEGUNDOS} s e ${VIDEO_MAX_MB} MB — pode gravar pela câmara) e a foto da equipa, e perguntar se pode submeter.
-6. Nunca digas que já submeteste: a submissão acontece quando o utilizador confirma no botão.
+1. Ouvir a ideia e fazer perguntas quando o contexto não estiver claro (uma ou duas de cada vez).
+2. Pedir, a conversar, os dados que faltam: ${CAMPOS.map((c) => c.rotulo).join(', ')}.
+3. Formular a descrição (40 a 800 caracteres) usando SÓ o que o utilizador disse — podes reorganizar e corrigir a escrita, não acrescentar factos. Mostra-a entre «aspas angulares» e pede confirmação.
+4. Quando os dados estiverem completos, diz exactamente o que falta no painel para o botão "Submeter candidatura" ficar activo (lista "Falta para submeter" abaixo).
+5. Se o utilizador quiser continuar o rascunho, mostra o que já está guardado e segue para o próximo dado em falta.
 
 Áreas válidas: ${AREAS.join(' | ')}.
 Municípios válidos: ${MUNICIPIOS.join(' | ')}.
 
-${primeiraVez ? 'É a primeira conversa com este utilizador.' : `MEMÓRIA DO UTILIZADOR (de sessões anteriores — usa para o reconhecer e retomar, mas confirma dados antigos antes de os reutilizar): ${memoria || 'sem registos.'}`}
+${primeiraVez ? 'É a primeira conversa com este utilizador.' : `MEMÓRIA DO UTILIZADOR (de sessões anteriores — confirma dados antigos antes de os reutilizar): ${memoria || 'sem registos.'}`}
 
-RASCUNHO ACTUAL (já confirmado pelo utilizador): ${JSON.stringify(conhecidos)}
-${dados._meta?.descricao_proposta && !dados.descricao ? `Descrição proposta à espera de confirmação: "${dados._meta.descricao_proposta}"` : ''}
-Em falta: ${emFalta.length ? emFalta.join(', ') : 'nada — falta só o vídeo, a foto e a confirmação'}.
-${proximo ? `Próximo dado a pedir (se fizer sentido na conversa): ${proximo.rotulo}.` : ''}
+ESTADO DO PAINEL (rascunho ${referencia}):
+- Campos gravados: ${Object.keys(conhecidos).length ? JSON.stringify(conhecidos) : 'nenhum ainda'}
+${dados._meta?.descricao_proposta && !dados.descricao ? `- Descrição proposta à espera de confirmação: «${dados._meta.descricao_proposta}»\n` : ''}- Campos em falta: ${emFalta.length ? emFalta.join(', ') : 'nenhum'}
+- Vídeo carregado: ${sim(anexos.video)} · Foto carregada: ${sim(anexos.foto)} · Autorização marcada: ${sim(anexos.consentimento)}
+- Falta para submeter: ${passos.length ? passos.join(', ') : 'nada — o botão "Submeter candidatura" já está activo'}
+${proximo ? `- Próximo dado a pedir: ${proximo.rotulo}` : ''}
 
 FORMATO DA RESPOSTA:
-Primeiro a mensagem para o utilizador (markdown simples, sem cabeçalhos nem tabelas). Depois, no fim, SEMPRE um bloco:
+Primeiro a mensagem para o utilizador, em markdown (negrito, listas; usa uma tabela markdown quando resumires vários dados). Nunca fales do bloco <dados> nem de JSON ao utilizador.
+Depois, no fim, SEMPRE (em todas as respostas, sem excepção) um bloco:
 <dados>{"equipa":null,"projecto":null,"area":null,"municipio":null,"whatsapp":null,"email":null,"descricao_proposta":null,"descricao_confirmada":false,"pronto_para_submeter":false,"pedido_ideias":false}</dados>
-Preenche cada campo só com o que o utilizador DISSE nesta conversa (para email, "" se disse que não quer deixar). Usa null para o que não sabes. "descricao_confirmada": true só quando o utilizador aprovou a descrição proposta. "pronto_para_submeter": true só quando o utilizador disse que quer submeter.`
+Preenche cada campo com o valor que o utilizador deu (nesta mensagem ou antes, incluindo correcções — a versão mais recente ganha). Para email, "" se disse que não quer deixar. null só para o que ainda não sabes. "descricao_confirmada": true só quando o utilizador aprovou a descrição proposta (repete-a em "descricao_proposta"). "pronto_para_submeter": true só quando o utilizador disse que quer submeter.`
+}
+
+// Lembrete colocado DEPOIS da mensagem do utilizador: o histórico guardado não tem
+// os blocos <dados>, e sem isto o modelo deixa de os escrever ao fim de poucas mensagens.
+function lembreteDados(dados) {
+  const actual = {}
+  for (const k of ['equipa', 'projecto', 'area', 'municipio', 'whatsapp', 'email']) actual[k] = dados[k] ?? null
+  actual.descricao_proposta = dados._meta?.descricao_proposta || dados.descricao || null
+  actual.descricao_confirmada = Boolean(dados.descricao)
+  return `Lembrete do sistema (não mostrar ao utilizador): responde à mensagem acima e termina OBRIGATORIAMENTE com o bloco <dados>…</dados>. Parte destes valores já gravados e altera só o que o utilizador acrescentou ou corrigiu: ${JSON.stringify(actual)}`
 }
 
 function limparResposta(texto) {
@@ -185,20 +212,76 @@ function limparResposta(texto) {
     .trim()
 }
 
+function lerJsonTolerante(bruto) {
+  const inicio = bruto.indexOf('{')
+  const fim = bruto.lastIndexOf('}')
+  if (inicio === -1 || fim <= inicio) return null
+  const json = bruto.slice(inicio, fim + 1)
+  try { return JSON.parse(json) } catch { /* tenta reparar */ }
+  try { return JSON.parse(json.replace(/,\s*([}\]])/g, '$1').replace(/[“”]/g, '"')) } catch { /* último recurso */ }
+  const obj = {}
+  for (const m of json.matchAll(/"(\w+)"\s*:\s*("(?:[^"\\]|\\.)*"|true|false|null)/g)) {
+    try { obj[m[1]] = JSON.parse(m[2]) } catch { /* ignora */ }
+  }
+  return Object.keys(obj).length ? obj : null
+}
+
 function separarDados(texto) {
   const limpo = limparResposta(texto)
-  const m = limpo.match(/<dados>([\s\S]*?)(<\/dados>|$)/i)
+  // Usa o ÚLTIMO bloco: o modelo pode mencionar "<dados>" no meio do texto.
+  const pos = limpo.toLowerCase().lastIndexOf('<dados>')
   let dados = null
-  if (m) {
-    const bruto = m[1].replace(/```json|```/g, '').trim()
-    const inicio = bruto.indexOf('{')
-    const fim = bruto.lastIndexOf('}')
-    if (inicio !== -1 && fim > inicio) {
-      try { dados = JSON.parse(bruto.slice(inicio, fim + 1)) } catch { dados = null }
-    }
+  let visivel = limpo
+  if (pos !== -1) {
+    const resto = limpo.slice(pos + 7)
+    const fecho = resto.toLowerCase().indexOf('</dados>')
+    const bruto = (fecho === -1 ? resto : resto.slice(0, fecho)).replace(/```json|```/g, '')
+    dados = lerJsonTolerante(bruto)
+    // Bloco sem fecho = resposta cortada no fim: nada depois dele é para o utilizador.
+    visivel = limpo.slice(0, pos) + (fecho === -1 ? '' : resto.slice(fecho + 8))
   }
-  const visivel = limpo.replace(/<dados>[\s\S]*?(<\/dados>|$)/gi, '').trim()
+  visivel = visivel
+    .replace(/<dados>[\s\S]*?<\/dados>/gi, '')
+    .replace(/<\/?dados>/gi, '')
+    .replace(/```\s*```/g, '')
+    .replace(/\(?no bloco ``\)?/gi, '')
+    .replace(/``/g, '')
+    .trim()
   return { visivel, dados }
+}
+
+const AFIRMATIVO = /^(sim|s|ok|okay|confirmo|confirmado|est[aá] (bom|bem|certo|correcto|correto|[oó]ptimo)|pode ser|perfeito|isso( mesmo)?|exacto|exato|certo|claro|aprovo|gosto)\b/i
+
+// Rede de segurança quando o modelo não devolve o bloco <dados>: aproveita o que é
+// inequívoco na mensagem do utilizador (só para campos ainda vazios).
+function extrairSemModelo(dados, mensagem, ultimaResposta) {
+  const ext = {}
+  const msg = String(mensagem || '')
+  const vazio = (k) => !dados[k]
+  const email = msg.match(/[\w.+-]+@[\w-]+(\.[\w-]+)+/)
+  if (email && vazio('email')) ext.email = email[0]
+  const tel = msg.replace(email?.[0] || '', '').match(/\+?\d[\d\s-]{7,17}\d/)
+  if (tel && vazio('whatsapp')) ext.whatsapp = tel[0]
+  const area = AREAS.find((a) => normalizarTexto(msg).includes(normalizarTexto(a)))
+  if (area && vazio('area')) ext.area = area
+  const mun = [...MUNICIPIOS].sort((a, b) => b.length - a.length).find((m) => new RegExp(`(^|[^a-z])${normalizarTexto(m)}([^a-z]|$)`).test(normalizarTexto(msg)))
+  if (mun && vazio('municipio')) ext.municipio = mun
+  const aguarda = dados._meta?.aguarda
+  if ((aguarda === 'equipa' || aguarda === 'projecto') && vazio(aguarda) && msg.length <= 60 && !msg.includes('?') && !AFIRMATIVO.test(msg)) {
+    ext[aguarda] = msg.replace(/^(a minha equipa|a equipa|o projecto|o projeto|chama-se|é)\s+/i, '')
+  }
+  const citada = String(ultimaResposta || '').match(/«([^»]{40,800})»/)
+  if (citada && !dados.descricao) {
+    ext.descricao_proposta = citada[1]
+    if (AFIRMATIVO.test(msg.trim())) ext.descricao_confirmada = true
+  } else if (dados._meta?.descricao_proposta && !dados.descricao && AFIRMATIVO.test(msg.trim())) {
+    ext.descricao_confirmada = true
+  }
+  return ext
+}
+
+function normalizarTexto(t) {
+  return String(t || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
 }
 
 // Aplica ao rascunho só os valores que passam a validação.
@@ -257,7 +340,7 @@ async function chamarModelo(mensagens) {
     const r = await fetch('https://integrate.api.nvidia.com/v1/chat/completions', {
       method: 'POST',
       headers: { Authorization: `Bearer ${NVIDIA_API_KEY}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ model: NVIDIA_MODEL, messages: mensagens, max_tokens: 1400, temperature: 0.3 }),
+      body: JSON.stringify({ model: NVIDIA_MODEL, messages: mensagens, max_tokens: 2000, temperature: 0.2 }),
       signal: ctrl.signal,
     })
     if (!r.ok) throw new Error(`NVIDIA ${r.status}`)
@@ -345,6 +428,12 @@ export default async function handler(req, res) {
       await guardarMensagem(conversaId, 'user', mensagem)
       const memoria = await lerMemoria(user.id)
       const dados = rascunho.dados || {}
+      const anexos = {
+        video: Boolean(corpo.anexos?.video),
+        foto: Boolean(corpo.anexos?.foto),
+        consentimento: Boolean(corpo.anexos?.consentimento),
+      }
+      const ultimaResposta = [...anteriores].reverse().find((m) => m.papel === 'assistant')?.conteudo || ''
 
       let resposta = ''
       let novo = dados
@@ -353,16 +442,19 @@ export default async function handler(req, res) {
       let flags = {}
       try {
         const bruto = await chamarModelo([
-          { role: 'system', content: promptSistema({ nome, dados, memoria: memoria?.resumo, primeiraVez: !memoria?.factos?.candidaturas?.length && (memoria?.total_sessoes || 0) <= 1 }) },
+          { role: 'system', content: promptSistema({ nome, dados, memoria: memoria?.resumo, primeiraVez: !memoria?.factos?.candidaturas?.length && (memoria?.total_sessoes || 0) <= 1, referencia: rascunho.referencia, anexos }) },
           ...anteriores.map((m) => ({ role: m.papel === 'assistant' ? 'assistant' : 'user', content: m.conteudo.slice(0, 4000) })),
-          { role: 'user', content: mensagem },
+          { role: 'user', content: `${mensagem}\n\n[${lembreteDados(dados)}]` },
         ])
         const { visivel, dados: extraidos } = separarDados(bruto)
         if (!visivel) throw new Error('resposta vazia')
         resposta = visivel
-        flags = extraidos || {}
-        ;({ novo, alterados } = aplicarExtraidos(dados, extraidos))
-        novo._meta.aguarda = null
+        if (!extraidos) console.warn('[tecnocrata] resposta sem bloco <dados> — a usar extracção de segurança')
+        const usados = extraidos || extrairSemModelo(dados, mensagem, ultimaResposta)
+        flags = usados
+        ;({ novo, alterados } = aplicarExtraidos(dados, usados))
+        // Guarda o campo que a Tecnocrata deve estar a pedir (para a extracção de segurança).
+        novo._meta.aguarda = CAMPOS.find((c) => camposEmFalta(novo).includes(c.chave))?.chave || null
       } catch (e) {
         console.warn('[tecnocrata] modo guiado:', e.message)
         modo = 'guiado'
