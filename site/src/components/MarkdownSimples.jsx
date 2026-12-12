@@ -38,6 +38,14 @@ function inline(texto, prefixo) {
 const celulas = (linha) => linha.trim().replace(/^\|/, '').replace(/\|$/, '').split('|').map((c) => c.trim())
 const ehSeparadorTabela = (linha) => /^\|?\s*:?-{2,}:?\s*(\|\s*:?-{2,}:?\s*)*\|?$/.test(linha.trim())
 
+// Índice da próxima linha não vazia (os modelos às vezes deixam linhas em branco dentro das tabelas).
+function proximaCheia(linhas, desde) {
+  let j = desde
+  while (j < linhas.length && !linhas[j].trim()) j += 1
+  return j
+}
+const ehLinhaTabela = (l) => /^\s*\|.*\|\s*$/.test(l || '')
+
 function analisar(texto) {
   const linhas = String(texto || '').replace(/\r\n?/g, '\n').split('\n')
   const blocos = []
@@ -55,11 +63,17 @@ function analisar(texto) {
       blocos.push({ tipo: 'code', texto: codigo.join('\n') })
       continue
     }
-    if (t.includes('|') && i + 1 < linhas.length && ehSeparadorTabela(linhas[i + 1])) {
+    const sep = proximaCheia(linhas, i + 1)
+    if (t.includes('|') && sep < linhas.length && ehSeparadorTabela(linhas[sep])) {
       const cabecalho = celulas(t)
       const corpo = []
-      i += 2
-      while (i < linhas.length && linhas[i].trim().includes('|') && linhas[i].trim()) corpo.push(celulas(linhas[i++]))
+      i = sep + 1
+      while (i < linhas.length) {
+        const j = proximaCheia(linhas, i)
+        if (j >= linhas.length || !ehLinhaTabela(linhas[j])) break
+        corpo.push(celulas(linhas[j]))
+        i = j + 1
+      }
       blocos.push({ tipo: 'table', cabecalho, corpo })
       continue
     }
@@ -104,7 +118,7 @@ function analisar(texto) {
     i += 1
     while (i < linhas.length) {
       const prox = linhas[i].trim()
-      if (!prox || /^(#{1,6}\s|```|>|[-*•+]\s|\d+[.)]\s|(-{3,}|\*{3,})$)/.test(prox) || (prox.includes('|') && i + 1 < linhas.length && ehSeparadorTabela(linhas[i + 1]))) break
+      if (!prox || /^(#{1,6}\s|```|>|[-*•+]\s|\d+[.)]\s|(-{3,}|\*{3,})$)/.test(prox) || (prox.includes('|') && ehSeparadorTabela(linhas[proximaCheia(linhas, i + 1)] || ''))) break
       para.push(prox)
       i += 1
     }

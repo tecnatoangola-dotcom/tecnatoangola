@@ -284,6 +284,58 @@ function normalizarTexto(t) {
   return String(t || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
 }
 
+// Frases em que a Tecnocrata diz (falsamente) que não consegue preencher o painel.
+const NEGA_PREENCHER = /(n[aã]o (consigo|posso|tenho como|sou capaz de) (preencher|escrever|editar|aceder|clicar|colocar|p[oô]r|ver o (teu )?ecr[aã]|verificar)|sou (apenas|s[oó]|somente) (este|um|uma) (chat|conversa)|n[aã]o tenho acesso ao (painel|formul[aá]rio)|tens de ser tu a (clicar|preencher|colar)|clica em «?editar»?)/i
+
+// O utilizador pede para a Tecnocrata preencher/completar os dados.
+const PEDE_PREENCHER = /(pre+n?ch|prenc?h|complet|coloca|p[oô]e |escreve|actualiza|atualiza|corrig|regista|grava|guarda|insere|(dados|campos) (que )?(faltam|em falta)|vazi[oa]s?\b|em falta)/i
+
+// Recolhe do histórico da conversa os dados que o utilizador já deu (para campos vazios).
+function recuperarDoHistorico(dados, historicoMsgs) {
+  const ext = {}
+  for (const m of historicoMsgs) {
+    if (m.papel !== 'user') continue
+    const parcial = extrairSemModelo({ ...dados, ...ext, _meta: {} }, m.conteudo, '')
+    for (const k of ['email', 'whatsapp', 'area', 'municipio']) if (parcial[k] && !ext[k]) ext[k] = parcial[k]
+  }
+  if (!dados.descricao) {
+    // Última descrição proposta entre «» seguida de uma resposta afirmativa do utilizador
+    for (let i = historicoMsgs.length - 1; i >= 0; i -= 1) {
+      const m = historicoMsgs[i]
+      const citada = m.papel === 'assistant' && String(m.conteudo).match(/«([^»]{40,800})»/)
+      if (!citada) continue
+      ext.descricao_proposta = citada[1]
+      const resposta = historicoMsgs.slice(i + 1).find((x) => x.papel === 'user')
+      if (resposta && AFIRMATIVO.test(resposta.conteudo.trim())) ext.descricao_confirmada = true
+      break
+    }
+  }
+  return ext
+}
+
+// Texto do servidor quando a resposta do modelo nega preencher: diz a verdade sobre o painel.
+function respostaHonesta(novo, alterados, anexos) {
+  const rotulo = (k) => CAMPOS.find((c) => c.chave === k)?.rotulo || k
+  const faltamCampos = obrigatoriosEmFalta(novo)
+  const linhas = []
+  if (alterados.length) {
+    linhas.push(`Feito ✅ — já preenchi no painel ao lado: ${alterados.map((k) => `**${rotulo(k)}**`).join(', ')}.`)
+    linhas.push('', '| Campo | Valor |', '|---|---|')
+    for (const k of alterados) linhas.push(`| ${rotulo(k)} | ${String(novo[k] ?? '').replace(/\|/g, '/').replace(/\n/g, ' ')} |`)
+  } else {
+    linhas.push('Sou eu que preencho o painel ao lado com o que me dizes — não precisas de clicar em «Editar».')
+  }
+  if (faltamCampos.length) {
+    linhas.push('', `Para completar, diz-me: ${faltamCampos.map((k) => `**${rotulo(k)}**`).join(', ')}.`)
+  } else {
+    const resto = [...(anexos.video ? [] : ['carregar o **vídeo**']), ...(anexos.foto ? [] : ['carregar a **foto da equipa**']), ...(anexos.consentimento ? [] : ['marcar a **autorização**'])]
+    linhas.push('', resto.length
+      ? `Os dados estão todos no painel. Para o botão **Submeter candidatura** ficar activo, falta só ${resto.join(', ').replace(/, ([^,]*)$/, ' e $1')} — isso tens de ser tu a fazer.`
+      : 'Está tudo pronto: carrega em **Submeter candidatura** no painel para enviar.')
+  }
+  return linhas.join('\n')
+}
+
 // Aplica ao rascunho só os valores que passam a validação.
 function aplicarExtraidos(dados, extraidos) {
   const novo = { ...dados, _meta: { ...(dados._meta || {}) } }
@@ -443,16 +495,27 @@ export default async function handler(req, res) {
       try {
         const bruto = await chamarModelo([
           { role: 'system', content: promptSistema({ nome, dados, memoria: memoria?.resumo, primeiraVez: !memoria?.factos?.candidaturas?.length && (memoria?.total_sessoes || 0) <= 1, referencia: rascunho.referencia, anexos }) },
-          ...anteriores.map((m) => ({ role: m.papel === 'assistant' ? 'assistant' : 'user', content: m.conteudo.slice(0, 4000) })),
+          // Respostas antigas em que ela negou preencher o painel ficam de fora: o modelo imitava-as.
+          ...anteriores.filter((m) => !(m.papel === 'assistant' && NEGA_PREENCHER.test(m.conteudo))).map((m) => ({ role: m.papel === 'assistant' ? 'assistant' : 'user', content: m.conteudo.slice(0, 4000) })),
           { role: 'user', content: `${mensagem}\n\n[${lembreteDados(dados)}]` },
         ])
         const { visivel, dados: extraidos } = separarDados(bruto)
         if (!visivel) throw new Error('resposta vazia')
         resposta = visivel
         if (!extraidos) console.warn('[tecnocrata] resposta sem bloco <dados> — a usar extracção de segurança')
-        const usados = extraidos || extrairSemModelo(dados, mensagem, ultimaResposta)
+        let usados = extraidos || extrairSemModelo(dados, mensagem, ultimaResposta)
+        // Pedido explícito para preencher: completa os vazios com o que o utilizador já disse antes.
+        if (PEDE_PREENCHER.test(mensagem) || NEGA_PREENCHER.test(visivel)) {
+          const doHistorico = recuperarDoHistorico(dados, [...anteriores, { papel: 'user', conteudo: mensagem }])
+          usados = { ...doHistorico, ...Object.fromEntries(Object.entries(usados).filter(([, v]) => v !== null && v !== undefined && v !== false)) }
+        }
         flags = usados
         ;({ novo, alterados } = aplicarExtraidos(dados, usados))
+        // Nunca deixa a Tecnocrata dizer que não consegue preencher: substitui pela verdade.
+        if (NEGA_PREENCHER.test(resposta)) {
+          console.warn('[tecnocrata] resposta negava preencher — substituída')
+          resposta = respostaHonesta(novo, alterados, anexos)
+        }
         // Guarda o campo que a Tecnocrata deve estar a pedir (para a extracção de segurança).
         novo._meta.aguarda = CAMPOS.find((c) => camposEmFalta(novo).includes(c.chave))?.chave || null
       } catch (e) {
