@@ -32,7 +32,7 @@ export default function Marquee() {
   const palavras = PALAVRAS[lang]
 
   return (
-    <div className="overflow-hidden border-y border-line bg-ink py-4 text-white">
+    <div className="overflow-hidden border-y border-line bg-night py-4 text-white">
       <div className="animate-marquee flex w-max items-center gap-8 whitespace-nowrap">
         {[0, 1].map((copy) => (
           <div key={copy} className="flex items-center gap-8" aria-hidden={copy === 1}>
@@ -41,7 +41,7 @@ export default function Marquee() {
                 <span className="font-display text-sm font-semibold tracking-[0.18em] uppercase sm:text-base">
                   {word}
                 </span>
-                <span className="h-1.5 w-1.5 rotate-45 bg-brand" />
+                <span className="h-1.5 w-1.5 rotate-45 bg-brand text-night" />
               </span>
             ))}
           </div>

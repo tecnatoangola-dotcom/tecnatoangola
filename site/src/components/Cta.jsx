@@ -37,7 +37,7 @@ export default function Cta() {
   const c = T[lang]
 
   return (
-    <section className="border-t border-line bg-brand">
+    <section className="border-t border-line bg-brand text-night">
       <div className="mx-auto grid max-w-[1440px] border-x border-ink/20 lg:grid-cols-12">
         <div className="px-5 py-16 sm:px-8 sm:py-24 lg:col-span-9 lg:px-12">
           <p className="section-label flex items-center gap-3 text-ink/60">
@@ -54,7 +54,7 @@ export default function Cta() {
           <div className="mt-9 flex flex-col gap-3 sm:flex-row">
             <Link
               to="/candidatura"
-              className="inline-flex min-h-13 w-full items-center justify-center gap-2 bg-ink px-7 py-4 font-mono text-[11px] font-medium tracking-[0.1em] uppercase text-white transition-colors hover:bg-white hover:text-ink sm:w-auto"
+              className="inline-flex min-h-13 w-full items-center justify-center gap-2 bg-ink px-7 py-4 font-mono text-[11px] font-medium tracking-[0.1em] uppercase text-paper transition-colors hover:bg-surface hover:text-ink sm:w-auto"
             >
               {c.cta1}
               <span aria-hidden="true">→</span>

@@ -98,7 +98,7 @@ export default function Confirmacao() {
       </Link>
 
       <div className="mt-8 flex justify-center">
-        <img src={LOGO} alt="TECNATO" className="h-14 w-auto" />
+        <img src={LOGO} alt="TECNATO" className="logo-adaptavel h-14 w-auto" />
       </div>
 
       {estado === 'confirmado' && (
@@ -110,13 +110,13 @@ export default function Confirmacao() {
           </p>
           <Link
             to="/perfil"
-            className="mt-8 flex min-h-12 items-center justify-center rounded-full bg-ink px-6 py-3.5 text-sm font-semibold text-white"
+            className="mt-8 flex min-h-12 items-center justify-center rounded-full bg-ink px-6 py-3.5 text-sm font-semibold text-paper"
           >
             {c.irPerfil}
           </Link>
           <Link
             to="/candidatura"
-            className="mt-3 flex min-h-12 items-center justify-center rounded-full border border-line bg-white px-6 py-3.5 text-sm font-semibold text-ink"
+            className="mt-3 flex min-h-12 items-center justify-center rounded-full border border-line bg-surface px-6 py-3.5 text-sm font-semibold text-ink"
           >
             {c.apresentar}
           </Link>
@@ -127,18 +127,18 @@ export default function Confirmacao() {
         <>
           <p className="section-label mt-8 text-brand-deep">{c.label}</p>
           <h1 className="mt-4 text-3xl font-bold sm:text-4xl">{c.erroTitulo}</h1>
-          <div role="alert" className="mt-4 rounded-xl border border-line bg-white px-4 py-3.5 text-sm leading-relaxed text-ink/80">
+          <div role="alert" className="mt-4 rounded-xl border border-line bg-surface px-4 py-3.5 text-sm leading-relaxed text-ink/80">
             {erro}
           </div>
           <Link
             to="/entrar"
-            className="mt-8 flex min-h-12 items-center justify-center rounded-full bg-ink px-6 py-3.5 text-sm font-semibold text-white"
+            className="mt-8 flex min-h-12 items-center justify-center rounded-full bg-ink px-6 py-3.5 text-sm font-semibold text-paper"
           >
             {c.entrarConta}
           </Link>
           <Link
             to="/registar"
-            className="mt-3 flex min-h-12 items-center justify-center rounded-full border border-line bg-white px-6 py-3.5 text-sm font-semibold text-ink"
+            className="mt-3 flex min-h-12 items-center justify-center rounded-full border border-line bg-surface px-6 py-3.5 text-sm font-semibold text-ink"
           >
             {c.novoEmail}
           </Link>
@@ -159,7 +159,7 @@ export default function Confirmacao() {
           {estado === 'sem-sessao' && (
             <Link
               to="/entrar"
-              className="mt-8 flex min-h-12 items-center justify-center rounded-full bg-ink px-6 py-3.5 text-sm font-semibold text-white"
+              className="mt-8 flex min-h-12 items-center justify-center rounded-full bg-ink px-6 py-3.5 text-sm font-semibold text-paper"
             >
               {c.entrarConta}
             </Link>

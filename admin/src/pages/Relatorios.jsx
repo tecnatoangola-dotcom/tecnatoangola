@@ -75,7 +75,7 @@ export default function Relatorios() {
     <div className="panel-rise space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <p className="admin-label text-brand-deep">04 / relatórios</p>
+          <p className="admin-label text-brand-deep">06 / relatórios</p>
           <h1 className="mt-2 text-3xl font-bold tracking-[-0.05em] lg:text-4xl">
             Exportar CRM completo
           </h1>
@@ -88,7 +88,7 @@ export default function Relatorios() {
           type="button"
           onClick={exportar}
           disabled={busy}
-          className="inline-flex min-h-10 items-center bg-ink px-5 font-mono text-[10px] tracking-[0.1em] text-white uppercase hover:bg-ink-soft disabled:opacity-50"
+          className="inline-flex min-h-10 items-center bg-ink px-5 font-mono text-[10px] tracking-[0.1em] text-paper uppercase hover:bg-ink-soft disabled:opacity-50"
         >
           {busy ? 'A gerar ficheiro…' : '⤓ Exportar Excel'}
         </button>
@@ -96,7 +96,7 @@ export default function Relatorios() {
 
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         {FOLHAS.map((folha, index) => (
-          <div key={folha.nome} className="border border-line bg-white p-4">
+          <div key={folha.nome} className="border border-line bg-surface p-4">
             <div className="flex items-baseline justify-between gap-2">
               <p className="admin-label flex items-center gap-1.5 text-ink/45">
                 <folha.Icon aria-hidden="true" size={13} strokeWidth={1.8} className="shrink-0 text-ink/40" />
@@ -115,13 +115,13 @@ export default function Relatorios() {
       </div>
 
       {error && (
-        <div className="border border-red-300 bg-red-50 px-4 py-3 text-sm text-red-800">{error}</div>
+        <div className="border border-red-300 bg-red-500/10 px-4 py-3 text-sm text-red-700 dark:text-red-300">{error}</div>
       )}
       {ok && (
-        <div className="border border-green-300 bg-green-50 px-4 py-3 text-sm text-green-800">{ok}</div>
+        <div className="border border-green-300 bg-green-500/10 px-4 py-3 text-sm text-green-700 dark:text-green-300">{ok}</div>
       )}
 
-      <div className="border border-line bg-white p-5">
+      <div className="border border-line bg-surface p-5">
         <p className="admin-label text-ink/45">Nota</p>
         <p className="mt-2 text-xs leading-relaxed text-ink/60">
           O ficheiro é gerado no teu dispositivo com os dados mais recentes da base. Inclui
@@ -132,7 +132,7 @@ export default function Relatorios() {
           type="button"
           onClick={exportar}
           disabled={busy}
-          className="mt-4 inline-flex min-h-11 items-center bg-ink px-6 font-mono text-[10px] tracking-[0.12em] text-white uppercase hover:bg-brand hover:text-ink disabled:opacity-50"
+          className="mt-4 inline-flex min-h-11 items-center bg-ink px-6 font-mono text-[10px] tracking-[0.12em] text-paper uppercase hover:bg-brand hover:text-night disabled:opacity-50"
         >
           {busy ? 'A GERAR FICHEIRO…' : '⤓ EXPORTAR RELATÓRIO EXCEL'}
         </button>

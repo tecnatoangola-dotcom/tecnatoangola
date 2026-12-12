@@ -1,5 +1,8 @@
 @import 'tailwindcss';
 
+/* Modo escuro: classe .dark no <html> (definida por /tema.js antes de pintar) */
+@custom-variant dark (&:where(.dark, .dark *));
+
 @theme {
   --color-ink: #121313;
   --color-ink-soft: #292a28;
@@ -7,11 +10,27 @@
   --color-brand-deep: #a86200;
   --color-paper: #f2f1ed;
   --color-line: #c9cac2;
+  /* Superfícies e tons fixos para o modo claro/escuro */
+  --color-surface: #ffffff;
+  --color-night: #121313;
+  --color-ok: #15803d;
 
   --font-display: 'DM Sans', ui-sans-serif, system-ui, sans-serif;
   --font-body: 'DM Sans', ui-sans-serif, system-ui, sans-serif;
   --font-mono: 'DM Mono', ui-monospace, monospace;
   --font-serif: 'Instrument Serif', Georgia, serif;
+}
+
+/* Modo escuro: ink/paper invertem, as superfícies escurecem e o amarelo mantém-se */
+:root.dark {
+  color-scheme: dark;
+  --color-ink: #edece6;
+  --color-ink-soft: #c9c8c1;
+  --color-paper: #0d0e0d;
+  --color-line: #2d2f2b;
+  --color-surface: #161715;
+  --color-brand-deep: #ffc400;
+  --color-ok: #4ade80;
 }
 
 @layer base {
@@ -30,8 +49,13 @@
 
   ::selection {
     background-color: var(--color-brand);
-    color: var(--color-ink);
+    color: var(--color-night);
   }
+
+  /* Logótipos escuros ficam brancos no modo escuro */
+  .dark img.logo-adaptavel { filter: brightness(0) invert(1); }
+
+  body { transition: background-color 200ms ease, color 200ms ease; }
 
   h1, h2, h3 {
     font-family: var(--font-display);
@@ -42,6 +66,8 @@
 
   /* Exceção: botão flutuante do Tecnocrata é redondo (pedido do cliente) */
   button.tecnocrata-fab { border-radius: 9999px !important; }
+  /* Selo Tecnocrata e avatares circulares */
+  .redondo { border-radius: 9999px !important; }
 }
 
 @keyframes marquee {
@@ -112,4 +138,17 @@
       animation-range: entry 0% cover 30%;
     }
   }
+}
+
+/* ── Votação ── */
+@keyframes voto-pop {
+  0% { transform: scale(0.4); opacity: 0; }
+  60% { transform: scale(1.12); opacity: 1; }
+  100% { transform: scale(1); }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .voto-entra { animation: rise-in 600ms cubic-bezier(0.16, 1, 0.3, 1) both; }
+  .voto-sobe { animation: rise-in 280ms cubic-bezier(0.16, 1, 0.3, 1) both; }
+  .voto-pop { animation: voto-pop 520ms cubic-bezier(0.34, 1.56, 0.64, 1) both; }
 }

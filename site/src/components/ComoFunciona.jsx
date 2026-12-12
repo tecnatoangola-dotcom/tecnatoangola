@@ -70,7 +70,7 @@ export default function ComoFunciona() {
         {c.fases.map(([title, text], index) => (
           <li
             key={title}
-            className="grid gap-3 border-b border-line p-6 last:border-b-0 transition-colors hover:bg-white sm:p-8 md:grid-cols-12 md:items-baseline md:gap-6"
+            className="grid gap-3 border-b border-line p-6 last:border-b-0 transition-colors hover:bg-surface sm:p-8 md:grid-cols-12 md:items-baseline md:gap-6"
           >
             <div className="flex items-baseline gap-3 md:col-span-3">
               <span className="font-mono text-xl font-medium text-brand-deep sm:text-2xl">

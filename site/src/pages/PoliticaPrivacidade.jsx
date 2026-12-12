@@ -453,8 +453,8 @@ export default function PoliticaPrivacidade() {
 
       <section className="bg-paper pb-6">
         <div className="mx-auto max-w-6xl px-5 sm:px-8">
-          <div className="relative border border-line bg-white px-5 py-6 sm:px-8">
-            <div className="absolute inset-y-0 left-0 w-1 bg-brand" aria-hidden="true" />
+          <div className="relative border border-line bg-surface px-5 py-6 sm:px-8">
+            <div className="absolute inset-y-0 left-0 w-1 bg-brand text-night" aria-hidden="true" />
             <h2 className="text-xl font-bold sm:text-2xl">{c.simples}</h2>
             <ul className="mt-4 space-y-3">
               {DESTAQUES[lang].map((texto) => (
@@ -472,7 +472,7 @@ export default function PoliticaPrivacidade() {
 
       <section className="bg-paper">
         <div className="mx-auto max-w-6xl px-5 pb-16 sm:px-8 sm:pb-24">
-          <article className="relative border border-line bg-white px-5 py-8 sm:px-10 sm:py-12">
+          <article className="relative border border-line bg-surface px-5 py-8 sm:px-10 sm:py-12">
             {ARTIGOS[lang].map((artigo, indice) => (
               <div key={artigo.numero} className={indice > 0 ? 'mt-10' : undefined}>
                 <h2 className="text-lg font-bold sm:text-xl">

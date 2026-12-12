@@ -109,7 +109,7 @@ export default function Footer() {
   }
 
   return (
-    <footer className="bg-ink text-white">
+    <footer className="bg-night text-white">
       <div className="mx-auto max-w-6xl px-5 py-14 sm:px-8 sm:py-16">
         <div className="grid gap-10 lg:grid-cols-12">
           <div className="lg:col-span-5">

@@ -100,7 +100,7 @@ export default function Faq() {
         {c.faqs.map(([question, answer]) => (
           <details
             key={question}
-            className="group border-r border-b border-line bg-paper p-5 open:bg-white sm:p-6"
+            className="group border-r border-b border-line bg-paper p-5 open:bg-surface sm:p-6"
           >
             <summary className="flex min-h-11 cursor-pointer list-none items-start justify-between gap-4 py-0.5 text-sm font-semibold">
               {question}

@@ -35,6 +35,7 @@ import {
   Users,
 } from 'lucide-react'
 import { api } from '../api.js'
+import { BotoesExportar, Carregando, Erro } from '../components/ui.jsx'
 
 const MUNICIPIOS = [
   'Belas',
@@ -72,7 +73,7 @@ const ESTADO_LABELS = {
 const URGENCIA = {
   alta: 'bg-red-100 text-red-800 border-red-200',
   media: 'bg-amber-100 text-amber-800 border-amber-200',
-  baixa: 'bg-white text-ink/55 border-line',
+  baixa: 'bg-surface text-ink/55 border-line',
 }
 
 /* Cartão pequeno e denso — identidade do hero (label mono + número forte) */
@@ -80,7 +81,7 @@ function Mini({ label, value, hint, tone = 'light', Icon }) {
   return (
     <div
       className={`border px-3 py-2.5 transition-colors hover:border-ink/35 ${
-        tone === 'dark' ? 'border-ink bg-ink text-white' : 'border-line bg-white'
+        tone === 'dark' ? 'border-night bg-night text-white' : 'border-line bg-surface'
       }`}
     >
       <div className="flex items-start justify-between gap-2">
@@ -118,7 +119,7 @@ function Funnel({ funil }) {
   const max = Math.max(1, ...steps.map((s) => s.value))
 
   return (
-    <div className="border border-line bg-white p-4 lg:p-5">
+    <div className="border border-line bg-surface p-4 lg:p-5">
       <div className="mb-3 flex items-baseline justify-between gap-3">
         <h2 className="flex items-center gap-1.5 text-sm font-semibold tracking-[-0.02em]">
           <Filter aria-hidden="true" size={13} strokeWidth={1.8} className="text-ink/40" />
@@ -164,10 +165,68 @@ function Funnel({ funil }) {
 }
 
 /* Fila de trabalho: pendentes com idade e próxima acção */
+/* Selo Tecnocrata + estado médio das candidaturas */
+function SeloEstado({ selo, estado }) {
+  if (!selo || !estado) return null
+  const barras = [
+    { label: 'Pendentes', valor: estado.pendente, cor: '#FFA000' },
+    { label: 'Aprovadas', valor: estado.aprovada, cor: '#22C55E' },
+    { label: 'Não seleccionadas', valor: estado.rejeitada, cor: '#EF4444' },
+  ]
+  return (
+    <div className="grid gap-4 lg:grid-cols-[1.1fr_1fr]">
+      <div className="relative overflow-hidden border border-brand bg-brand p-5 text-night">
+        <svg viewBox="0 0 24 24" className="absolute -top-6 -right-6 h-36 w-36 opacity-15" fill="currentColor" aria-hidden="true"><path d="M12 2l2.2 6.1L20 6l-3.4 5.3L22 14l-6.1.9L15 22l-3-5.6L9 22l-.9-7.1L2 14l5.4-2.7L4 6l5.8 2.1z" /></svg>
+        <p className="admin-label text-night/60">Selo Tecnocrata</p>
+        <div className="mt-2 flex items-end gap-3">
+          <p className="font-display text-5xl leading-none font-bold tracking-[-0.05em]">{selo.total}</p>
+          <p className="pb-1 text-sm font-medium">candidaturas · {selo.percentagem}% do total</p>
+        </div>
+        <div className="mt-4 grid grid-cols-3 gap-2 text-xs">
+          <div className="bg-night/10 p-2.5"><p className="font-mono text-[10px] uppercase opacity-70">No mês</p><p className="mt-1 text-lg font-bold">{selo.mes}</p></div>
+          <div className="bg-night/10 p-2.5"><p className="font-mono text-[10px] uppercase opacity-70">Pendentes</p><p className="mt-1 text-lg font-bold">{selo.pendentes}</p></div>
+          <div className="bg-night/10 p-2.5"><p className="font-mono text-[10px] uppercase opacity-70">Aprovadas</p><p className="mt-1 text-lg font-bold">{selo.aprovadas}</p></div>
+        </div>
+        <div className="mt-4 h-16">
+          <ResponsiveContainer width="100%" height="100%">
+            <BarChart data={selo.serie} margin={{ top: 0, right: 0, left: 0, bottom: 0 }}>
+              <Bar dataKey="formulario" stackId="a" fill="rgba(18,19,18,0.25)" />
+              <Bar dataKey="selo" stackId="a" fill="#121312" />
+              <Tooltip cursor={{ fill: 'rgba(0,0,0,0.06)' }} />
+            </BarChart>
+          </ResponsiveContainer>
+        </div>
+        <p className="mt-1 font-mono text-[10px] uppercase opacity-60">30 dias · escuro = com selo</p>
+      </div>
+      <div className="border border-line bg-surface p-5">
+        <div className="flex items-baseline justify-between gap-3">
+          <h2 className="text-sm font-semibold tracking-[-0.02em]">Estado médio das candidaturas</h2>
+          <p className="admin-label text-ink/40">{estado.decididas} decididas</p>
+        </div>
+        <div className="mt-4 flex h-3 w-full overflow-hidden bg-paper">
+          {barras.map((b) => <div key={b.label} style={{ width: `${b.valor}%`, backgroundColor: b.cor }} title={`${b.label}: ${b.valor}%`} />)}
+        </div>
+        <ul className="mt-4 space-y-2.5">
+          {barras.map((b) => (
+            <li key={b.label} className="flex items-center justify-between text-sm">
+              <span className="flex items-center gap-2"><span className="h-2.5 w-2.5" style={{ backgroundColor: b.cor }} />{b.label}</span>
+              <span className="font-mono font-semibold">{b.valor}%</span>
+            </li>
+          ))}
+        </ul>
+        <div className="mt-5 border-t border-line pt-4">
+          <p className="admin-label text-ink/45">Tempo médio até à decisão</p>
+          <p className="mt-1 font-display text-3xl font-bold tracking-[-0.04em]">{estado.dias_ate_decisao === null ? '—' : `${estado.dias_ate_decisao} dias`}</p>
+        </div>
+      </div>
+    </div>
+  )
+}
+
 function Pendentes({ pendentes }) {
   if (!pendentes?.length) {
     return (
-      <div className="flex h-full flex-col items-center justify-center border border-dashed border-line bg-white p-6 text-center">
+      <div className="flex h-full flex-col items-center justify-center border border-dashed border-line bg-surface p-6 text-center">
         <p className="font-display text-lg font-bold">Fila vazia</p>
         <p className="mt-1 text-xs text-ink/55">
           Nenhuma candidatura pendente de acção. Tudo em dia.
@@ -177,7 +236,7 @@ function Pendentes({ pendentes }) {
   }
 
   return (
-    <div className="border border-line bg-white">
+    <div className="border border-line bg-surface">
       <div className="flex items-baseline justify-between gap-3 border-b border-line px-4 py-3">
         <h2 className="flex items-center gap-1.5 text-sm font-semibold tracking-[-0.02em]">
           <Inbox aria-hidden="true" size={13} strokeWidth={1.8} className="text-ink/40" />
@@ -204,6 +263,7 @@ function Pendentes({ pendentes }) {
             <div className="min-w-0 flex-1">
               <p className="truncate text-xs font-semibold">
                 {p.equipa || p.projecto || p.referencia}
+                {p.selo && <span className="ml-1.5 bg-brand px-1 py-px font-mono text-[9px] text-night uppercase">selo</span>}
               </p>
               <p className="truncate text-[11px] text-ink/50">
                 <span className="font-mono">{p.referencia}</span>
@@ -244,20 +304,15 @@ export default function Dashboard() {
     return () => clearInterval(interval)
   }, [load])
 
-  if (error) {
-    return (
-      <div className="border border-amber-300 bg-amber-50 px-5 py-4 text-sm text-amber-900">
-        {error}
-      </div>
-    )
-  }
+  if (error && !data) return <Erro mensagem={error} onTentar={load} />
 
-  if (!data) return <p className="text-sm text-ink/55">A carregar o dashboard…</p>
+  if (!data) return <Carregando linhas={5} />
 
   const { cards, serie, por_estado, por_municipio, por_area, funil, pendentes } = data
 
   const estadoData = Object.entries(por_estado).map(([status, value]) => ({
     name: ESTADO_LABELS[status] || status,
+    status,
     value,
   }))
   const areaData = Object.entries(por_area)
@@ -279,17 +334,29 @@ export default function Dashboard() {
             Acompanha a participação e decide onde agir primeiro.
           </p>
         </div>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
+          <BotoesExportar
+            nome="visao-geral"
+            titulo="Visão geral da operação"
+            subtitulo="indicadores actuais"
+            colunas={[{ chave: 'i', titulo: 'Indicador' }, { chave: 'v', titulo: 'Valor' }]}
+            linhas={[
+              ...Object.entries(cards).map(([i, v]) => ({ i: i.replaceAll('_', ' '), v })),
+              ...(data.selo ? [{ i: 'com selo tecnocrata', v: data.selo.total }, { i: 'selo (% do total)', v: `${data.selo.percentagem}%` }] : []),
+              ...(data.estado_medio ? [{ i: 'pendentes (%)', v: `${data.estado_medio.pendente}%` }, { i: 'aprovadas (%)', v: `${data.estado_medio.aprovada}%` }, { i: 'rejeitadas (%)', v: `${data.estado_medio.rejeitada}%` }, { i: 'dias até decisão', v: data.estado_medio.dias_ate_decisao ?? '—' }] : []),
+            ]}
+            resumo={[['Candidaturas', cards.submetidas_total], ['Com selo', data.selo?.total ?? 0], ['Contas', cards.registados_total]]}
+          />
           <Link
             to="/candidaturas"
-            className="inline-flex min-h-9 items-center bg-ink px-4 font-mono text-[10px] tracking-[0.1em] text-white uppercase hover:bg-ink-soft"
+            className="inline-flex min-h-9 items-center bg-ink px-4 font-mono text-[10px] tracking-[0.1em] text-paper uppercase hover:bg-ink-soft"
           >
             Ver candidaturas
           </Link>
           <button
             type="button"
             onClick={load}
-            className="min-h-9 border border-ink/20 bg-white px-4 font-mono text-[10px] tracking-[0.1em] uppercase hover:border-ink"
+            className="min-h-9 border border-ink/20 bg-surface px-4 font-mono text-[10px] tracking-[0.1em] uppercase hover:border-ink"
           >
             Actualizar
           </button>
@@ -350,8 +417,10 @@ export default function Dashboard() {
         />
       </div>
 
+      <SeloEstado selo={data.selo} estado={data.estado_medio} />
+
       {/* Acessos ao site — diário, semanal, mensal e total */}
-      <div className="border border-line bg-white p-4 lg:p-5">
+      <div className="border border-line bg-surface p-4 lg:p-5">
         <div className="mb-3 flex items-baseline justify-between gap-3">
           <h2 className="text-sm font-semibold tracking-[-0.02em]">Acessos ao site</h2>
           <p className="admin-label text-ink/40">visitas registadas</p>
@@ -394,7 +463,7 @@ export default function Dashboard() {
         <Pendentes pendentes={pendentes} />
       </div>
 
-      <div className="border border-line bg-white p-4 lg:p-5">
+      <div className="border border-line bg-surface p-4 lg:p-5">
         <div className="mb-3 flex items-baseline justify-between gap-3">
           <h2 className="text-sm font-semibold tracking-[-0.02em]">Últimos 30 dias</h2>
           <p className="admin-label text-ink/40">candidaturas · registos · whatsapp</p>
@@ -420,7 +489,7 @@ export default function Dashboard() {
       </div>
 
       <div className="grid gap-4 lg:grid-cols-2">
-        <div className="border border-line bg-white p-4 lg:p-5">
+        <div className="border border-line bg-surface p-4 lg:p-5">
           <h2 className="mb-3 text-sm font-semibold tracking-[-0.02em]">Estados das candidaturas</h2>
           {estadoData.length === 0 ? (
             <div className="flex h-56 items-center justify-center border border-dashed border-line text-xs text-ink/50">
@@ -432,7 +501,7 @@ export default function Dashboard() {
                 <PieChart>
                   <Pie data={estadoData} dataKey="value" nameKey="name" innerRadius={50} outerRadius={85}>
                     {estadoData.map((entry) => (
-                      <Cell key={entry.name} fill={ESTADO_CORES[entry.name] || '#999'} />
+                      <Cell key={entry.name} fill={ESTADO_CORES[entry.status] || '#999'} />
                     ))}
                   </Pie>
                   <Tooltip />
@@ -443,7 +512,7 @@ export default function Dashboard() {
           )}
         </div>
 
-        <div className="border border-line bg-white p-4 lg:p-5">
+        <div className="border border-line bg-surface p-4 lg:p-5">
           <h2 className="mb-3 text-sm font-semibold tracking-[-0.02em]">Candidaturas por área</h2>
           {areaData.length === 0 ? (
             <div className="flex h-56 items-center justify-center border border-dashed border-line text-xs text-ink/50">
@@ -465,7 +534,7 @@ export default function Dashboard() {
         </div>
       </div>
 
-      <div className="border border-line bg-white p-4 lg:p-5">
+      <div className="border border-line bg-surface p-4 lg:p-5">
         <div className="mb-3 flex items-baseline justify-between gap-3">
           <h2 className="text-sm font-semibold tracking-[-0.02em]">Mapa de calor — municípios</h2>
           <p className="admin-label text-ink/40">

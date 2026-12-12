@@ -104,7 +104,7 @@ export default function Recuperar() {
           {c.inicio}
         </Link>
         <div className="mt-8 flex justify-center">
-          <img src={LOGO} alt="TECNATO" className="h-14 w-auto" />
+          <img src={LOGO} alt="TECNATO" className="logo-adaptavel h-14 w-auto" />
         </div>
         <p className="section-label mt-8 text-brand-deep">{c.enviadoLabel}</p>
         <h1 className="mt-4 text-3xl font-bold sm:text-4xl">{c.enviadoTitulo}</h1>
@@ -117,7 +117,7 @@ export default function Recuperar() {
         <button
           type="button"
           onClick={() => navigate('/entrar')}
-          className="mt-8 flex min-h-12 w-full items-center justify-center rounded-full bg-ink px-6 py-3.5 text-sm font-semibold text-white"
+          className="mt-8 flex min-h-12 w-full items-center justify-center rounded-full bg-night px-6 py-3.5 text-sm font-semibold text-white"
         >
           {c.voltarEntrar}
         </button>
@@ -132,7 +132,7 @@ export default function Recuperar() {
       </Link>
 
       <div className="mt-8 flex justify-center">
-        <img src={LOGO} alt="TECNATO" className="h-14 w-auto" />
+        <img src={LOGO} alt="TECNATO" className="logo-adaptavel h-14 w-auto" />
       </div>
 
       <p className="section-label mt-8 text-brand-deep">{c.label}</p>
@@ -153,12 +153,12 @@ export default function Recuperar() {
             value={email}
             onChange={(event) => setEmail(event.target.value)}
             placeholder="equipa@email.com"
-            className="mt-2 w-full rounded-xl border border-line bg-white px-4 py-3 text-sm outline-none focus:border-ink"
+            className="mt-2 w-full rounded-xl border border-line bg-surface px-4 py-3 text-sm outline-none focus:border-ink"
           />
         </div>
 
         {erro && (
-          <div role="alert" className="rounded-xl border border-line bg-white px-4 py-3 text-sm text-ink/80">
+          <div role="alert" className="rounded-xl border border-line bg-surface px-4 py-3 text-sm text-ink/80">
             {erro}
           </div>
         )}
@@ -166,7 +166,7 @@ export default function Recuperar() {
         <button
           type="submit"
           disabled={busy}
-          className="flex min-h-12 w-full items-center justify-center rounded-full bg-ink px-6 py-3.5 text-sm font-semibold text-white disabled:opacity-60"
+          className="flex min-h-12 w-full items-center justify-center rounded-full bg-ink px-6 py-3.5 text-sm font-semibold text-paper disabled:opacity-60"
         >
           {busy ? c.aEnviar : c.enviar}
         </button>

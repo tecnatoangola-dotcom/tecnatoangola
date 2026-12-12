@@ -50,6 +50,46 @@ function conteudoDev() {
   }
 }
 
+// Em desenvolvimento executa as funções da Vercel (/api/conta, /api/tecnocrata)
+// dentro do Vite, com um pequeno adaptador req/res ao estilo da Vercel.
+function funcoesDev() {
+  const env = loadEnv('development', process.cwd(), '')
+  for (const chave of ['SUPABASE_URL', 'SUPABASE_SERVICE_KEY', 'NVIDIA_API_KEY', 'NVIDIA_MODEL', 'TECNOCRATA_MODEL', 'VITE_SUPABASE_URL', 'RESEND_API_KEY', 'VOTO_EMAIL_FROM', 'WHATSAPP_TOKEN', 'WHATSAPP_PHONE_ID']) {
+    if (env[chave] && !process.env[chave]) process.env[chave] = env[chave]
+  }
+  const rotas = { '/api/conta': './api/conta.mjs', '/api/tecnocrata': './api/tecnocrata.mjs', '/api/votos': './api/votos.mjs' }
+  return {
+    name: 'tec-funcoes-dev',
+    configureServer(server) {
+      for (const [rota, ficheiro] of Object.entries(rotas)) {
+        server.middlewares.use(rota, async (req, res) => {
+          try {
+            const url = new URL(req.originalUrl || req.url, 'http://localhost')
+            req.query = Object.fromEntries(url.searchParams)
+            if (req.method === 'POST') {
+              let bruto = ''
+              for await (const pedaco of req) bruto += pedaco
+              req.body = bruto ? JSON.parse(bruto) : {}
+            }
+            res.status = (codigo) => { res.statusCode = codigo; return res }
+            res.json = (corpo) => {
+              res.setHeader('Content-Type', 'application/json; charset=utf-8')
+              res.end(JSON.stringify(corpo))
+              return res
+            }
+            const mod = await server.ssrLoadModule(ficheiro)
+            await mod.default(req, res)
+          } catch (error) {
+            res.statusCode = 500
+            res.setHeader('Content-Type', 'application/json; charset=utf-8')
+            res.end(JSON.stringify({ error: String(error?.message || error) }))
+          }
+        })
+      }
+    },
+  }
+}
+
 // Plugin para pré-renderizar meta tags críticas (SSG-lite)
 // Gera ficheiros HTML estáticos com meta tags já injetadas para bots
 function seoPrerender() {
@@ -140,6 +180,7 @@ export default defineConfig(({ command }) => {
     react(),
     tailwindcss(),
     conteudoDev(),
+    funcoesDev(),
     seoPrerender(),
     VitePWA({
       registerType: 'autoUpdate',
@@ -162,6 +203,8 @@ export default defineConfig(({ command }) => {
       },
       workbox: {
         globPatterns: ['**/*.{js,css,html,ico,svg,woff2}'],
+        // O gerador de PDF só é descarregado quando alguém pede o comprovativo
+        globIgnores: ['**/jspdf*', '**/html2canvas*', '**/purify*', '**/index.es-*'],
         maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
         // NÃO fazer cache de imagens externas (Cloudinary) no SW:
         // - a CDN do Cloudinary + headers do Netlify (immutable) já fazem o cache
@@ -174,6 +217,20 @@ export default defineConfig(({ command }) => {
       },
     }),
   ],
+  build: {
+    rolldownOptions: {
+      output: {
+        // Bibliotecas em ficheiros próprios: mudam pouco, por isso ficam em
+        // cache no browser entre deploys e o ficheiro principal fica pequeno.
+        codeSplitting: {
+          groups: [
+            { name: 'react', test: /node_modules[\\/](react|react-dom|scheduler|react-router|react-router-dom)[\\/]/, priority: 20 },
+            { name: 'supabase', test: /node_modules[\\/]@supabase[\\/]/, priority: 10 },
+          ],
+        },
+      },
+    },
+  },
   server: {
     port: 5176,
     proxy: {

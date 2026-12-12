@@ -1,5 +1,7 @@
 @import 'tailwindcss';
 
+@custom-variant dark (&:where(.dark, .dark *));
+
 @theme {
   --color-ink: #161716;
   --color-ink-soft: #30312e;
@@ -7,10 +9,27 @@
   --color-brand-deep: #9c6000;
   --color-paper: #f3f3ef;
   --color-line: #d6d6ce;
+  --color-surface: #ffffff;
+  --color-night: #121312;
+  --color-ok: #15803d;
+  --color-erro: #b91c1c;
 
   --font-display: 'DM Sans', ui-sans-serif, system-ui, sans-serif;
   --font-body: 'DM Sans', ui-sans-serif, system-ui, sans-serif;
   --font-mono: 'DM Mono', ui-monospace, monospace;
+}
+
+/* Modo escuro do painel */
+:root.dark {
+  color-scheme: dark;
+  --color-ink: #ecebe5;
+  --color-ink-soft: #c7c6bf;
+  --color-paper: #0c0d0c;
+  --color-line: #2a2c28;
+  --color-surface: #151614;
+  --color-brand-deep: #ffc400;
+  --color-ok: #4ade80;
+  --color-erro: #f87171;
 }
 
 @layer base {
@@ -26,7 +45,8 @@
     letter-spacing: -0.02em;
   }
 
-  ::selection { background: var(--color-brand); color: var(--color-ink); }
+  ::selection { background: var(--color-brand); color: var(--color-night); }
+  body { transition: background-color 200ms ease, color 200ms ease; }
 }
 
 @utility admin-label {
@@ -37,11 +57,34 @@
   text-transform: uppercase;
 }
 
+/* Só opacidade: um transform aqui prenderia os modais fixos dentro da página */
 @keyframes panel-rise {
-  from { opacity: 0; transform: translateY(8px); }
-  to { opacity: 1; transform: translateY(0); }
+  from { opacity: 0; }
+  to { opacity: 1; }
 }
 
 @media (prefers-reduced-motion: no-preference) {
   .panel-rise { animation: panel-rise 360ms cubic-bezier(0.16, 1, 0.3, 1) both; }
 }
+
+@keyframes toast-in {
+  from { opacity: 0; transform: translateY(10px) scale(0.98); }
+  to { opacity: 1; transform: none; }
+}
+
+@keyframes modal-in {
+  from { opacity: 0; transform: translateX(24px); }
+  to { opacity: 1; transform: none; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .toast-in { animation: toast-in 220ms cubic-bezier(0.16, 1, 0.3, 1) both; }
+  .modal-in { animation: modal-in 260ms cubic-bezier(0.16, 1, 0.3, 1) both; }
+}
+
+/* Gráficos (Recharts) legíveis no modo escuro */
+.dark .recharts-cartesian-grid line { stroke: #2a2c28; }
+.dark .recharts-text { fill: #a8a7a0; }
+.dark .recharts-default-tooltip { background: #151614 !important; border-color: #2a2c28 !important; color: #ecebe5; }
+.dark .recharts-legend-item-text { color: #c7c6bf !important; }
+

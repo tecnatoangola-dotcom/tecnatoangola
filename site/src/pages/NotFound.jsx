@@ -48,13 +48,13 @@ export default function NotFound() {
       <div className="mt-8 flex flex-wrap justify-center gap-3">
         <Link
           to="/"
-          className="inline-flex min-h-11 items-center bg-ink px-6 font-mono text-[11px] tracking-[0.1em] text-white uppercase hover:bg-ink-soft"
+          className="inline-flex min-h-11 items-center bg-ink px-6 font-mono text-[11px] tracking-[0.1em] text-paper uppercase hover:bg-ink-soft"
         >
           {c.voltar}
         </Link>
         <Link
           to="/candidatura"
-          className="inline-flex min-h-11 items-center border border-ink px-6 font-mono text-[11px] tracking-[0.1em] uppercase hover:bg-ink hover:text-white"
+          className="inline-flex min-h-11 items-center border border-ink px-6 font-mono text-[11px] tracking-[0.1em] uppercase hover:bg-ink hover:text-paper"
         >
           {c.candidatar}
         </Link>
@@ -62,7 +62,7 @@ export default function NotFound() {
           href={whatsappUrl(lang)}
           target="_blank"
           rel="noreferrer"
-          className="inline-flex min-h-11 items-center border border-line bg-white px-6 font-mono text-[11px] tracking-[0.1em] uppercase hover:border-ink"
+          className="inline-flex min-h-11 items-center border border-line bg-surface px-6 font-mono text-[11px] tracking-[0.1em] uppercase hover:border-ink"
         >
           {c.whatsapp}
         </a>

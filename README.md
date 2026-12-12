@@ -25,7 +25,7 @@ cd admin; npm install; npm run dev
 ### Ficheiros `.env` (nunca commitados)
 
 - `site/.env` — ver `site/.env.example`:
-  - `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`, `VITE_SUPABASE_BUCKET=candidaturas`, `VITE_MAX_VIDEO_MB=30`
+  - `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`, `VITE_SUPABASE_BUCKET=candidaturas`, `VITE_MAX_VIDEO_MB=50`
 - `admin/.env` — ver `admin/.env.example`:
   - `SUPABASE_URL`, `SUPABASE_SERVICE_KEY`, `SUPABASE_BUCKET`, `SUPABASE_BUCKET_PERFIS`
   - `ADMIN_SECRET`, `ADMIN_USERS` (JSON com hashes scrypt), `ADMIN_ORIGIN`
@@ -35,7 +35,7 @@ cd admin; npm install; npm run dev
 1. **Site TECNATO**
    - *Base directory:* `site`
    - Build: `npm run build` · Publish: `dist` (lidos do `site/netlify.toml`)
-   - Env vars: `SUPABASE_URL`, `SUPABASE_SERVICE_KEY` (conteúdo do site via `/api/conteudo`), `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`, `VITE_SUPABASE_BUCKET=candidaturas`, `VITE_MAX_VIDEO_MB=30`
+   - Env vars: `SUPABASE_URL`, `SUPABASE_SERVICE_KEY` (conteúdo do site via `/api/conteudo`), `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`, `VITE_SUPABASE_BUCKET=candidaturas`, `VITE_MAX_VIDEO_MB=50`
 2. **Admin CRM**
    - *Base directory:* `admin`
    - Build: `npm run build` · Publish: `dist` · Functions: `netlify/functions`
@@ -54,3 +54,34 @@ cd admin; npm install; npm run dev
 - Senhas admin guardadas como hashes **scrypt** (plaintext rejeitado em produção).
 - Rate limit no login, CORS restrito a `ADMIN_ORIGIN`, headers de segurança (CSP, nosniff, DENY).
 - `.env` fora do git (`.gitignore` cobre `.env` e `.env.*` em todo o repositório).
+
+## Tecnocrata, perfil e operação (Dezembro 2026)
+
+### 1. Migração da base de dados (obrigatória, uma vez)
+
+Corre `admin/scripts/migracao-2026-12-tecnocrata.sql` no **SQL Editor do Supabase**
+(ou `cd admin; node scripts/migracao-2026-12-tecnocrata.mjs` com `DB_HOST`/`DB_USER`/`DB_PASSWORD` no `admin/.env`).
+É idempotente. Cria: `auditoria`, `mensagens`, `notificacoes`, `candidatura_historico`,
+`tecnocrata_memorias`, `tecnocrata_rascunhos` e as colunas `selo_tecnocrata`, `origem`, `versao`
+(candidaturas) e de contacto/perfil público (perfis). Tudo com RLS: só a service key lhes acede.
+Sem a migração o site e o admin continuam a funcionar; as abas novas mostram um aviso.
+
+### 2. Variáveis de ambiente novas
+
+- **Site (Vercel):** `SUPABASE_URL` e `SUPABASE_SERVICE_KEY` (já existiam) são agora usadas também por
+  `/api/conta` e `/api/tecnocrata`. Opcional: `TECNOCRATA_MODEL` (por omissão usa `NVIDIA_MODEL`).
+- Nada muda no admin.
+
+### 3. O que existe
+
+- **Site:** `/tecnocrata` (agente de candidatura com memória, rascunho automático, validação em tempo real,
+  vídeo até 50 MB com compressão automática, pré-visualização, gravação pela câmara, sugestão de WhatsApp
+  após 3 falhas, comprovativo PDF e selo Tecnocrata); `/perfil` com abas (candidaturas com histórico e
+  versões, mensagens, notificações, dados de contacto, perfil público); `/p/<id>` perfil público;
+  modo claro/escuro.
+- **Admin:** modo claro/escuro, navegação com ícones e contadores, notificações, abas novas
+  **Tecnocrata** (rascunhos), **Mensagens** (suporte em tempo real) e **Auditoria**; candidaturas com
+  filtros avançados (selo, tipo, datas, utilizador), acção em massa no servidor, histórico de versões;
+  perfil completo do utilizador editável; exportação CSV/PDF em todas as abas.
+- A câmara precisa de `Permissions-Policy: camera=(self), microphone=(self)` (já em `site/vercel.json`).
+

@@ -3,6 +3,9 @@ import { Link } from 'react-router-dom'
 import { NAV_LINKS, NAV_TEXTOS, whatsappUrl } from '../constants.js'
 import { useIdioma } from '../i18n/idioma.jsx'
 import { useAuth } from '../lib/authContext.js'
+import { useContadores } from '../lib/conta.js'
+import { useVotacaoVisivel } from '../lib/votacaoVisivel.js'
+import { useTema } from '../lib/tema.js'
 import SeletorIdioma from './SeletorIdioma.jsx'
 
 const DESKTOP_HREFS = ['/projecto', '/areas', '/como-funciona', '/quem-somos']
@@ -13,6 +16,8 @@ const T = {
     perfil: 'Perfil',
     entrar: 'Entrar',
     apresentar: 'Apresentar projecto',
+    votar: 'Votar',
+    votarLongo: 'Votar nos projectos',
     abrirMenu: 'Abrir menu',
     fecharMenu: 'Fechar menu',
     apresentarLongo: 'Apresentar o meu projecto',
@@ -20,12 +25,19 @@ const T = {
     entrarCriar: 'Entrar / Criar conta',
     whatsapp: 'Falar por WhatsApp',
     idioma: 'Idioma',
+    temaClaro: 'Mudar para modo claro',
+    temaEscuro: 'Mudar para modo escuro',
+    tema: 'Modo escuro',
+    notificacoes: 'Notificações',
+    tecnocrata: 'Candidatar com a Tecnocrata',
   },
   en: {
     inicio: 'TECNATO — home',
     perfil: 'Profile',
     entrar: 'Sign in',
     apresentar: 'Present project',
+    votar: 'Vote',
+    votarLongo: 'Vote for projects',
     abrirMenu: 'Open menu',
     fecharMenu: 'Close menu',
     apresentarLongo: 'Present my project',
@@ -33,12 +45,43 @@ const T = {
     entrarCriar: 'Sign in / Create account',
     whatsapp: 'Chat on WhatsApp',
     idioma: 'Language',
+    temaClaro: 'Switch to light mode',
+    temaEscuro: 'Switch to dark mode',
+    tema: 'Dark mode',
+    notificacoes: 'Notifications',
+    tecnocrata: 'Apply with Tecnocrata',
   },
+}
+
+function IconeTema({ escuro }) {
+  return escuro ? (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true" className="h-[18px] w-[18px]">
+      <circle cx="12" cy="12" r="4" />
+      <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41" />
+    </svg>
+  ) : (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="h-[18px] w-[18px]">
+      <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" />
+    </svg>
+  )
+}
+
+function IconeSino() {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="h-[18px] w-[18px]">
+      <path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9" />
+      <path d="M13.73 21a2 2 0 0 1-3.46 0" />
+    </svg>
+  )
 }
 
 export default function Header() {
   const [open, setOpen] = useState(false)
   const { user } = useAuth()
+  const { escuro, alternar } = useTema()
+  const contadores = useContadores(user)
+  const votacaoVisivel = useVotacaoVisivel()
+  const porLer = contadores.mensagens + contadores.notificacoes
   const { lang } = useIdioma()
   const c = T[lang]
   const nav = NAV_TEXTOS[lang]
@@ -61,7 +104,7 @@ export default function Header() {
             <img
               src="/logo/TECNATO.png"
               alt="TECNATO"
-              className="h-9 w-auto sm:h-10"
+              className="logo-adaptavel h-9 w-auto sm:h-10"
               width="1772"
               height="905"
             />
@@ -90,9 +133,33 @@ export default function Header() {
           </nav>
 
           <div className="flex h-full items-center gap-0 lg:justify-self-end">
-            <div className="mr-2 block">
+            <div className="mr-1 block">
               <SeletorIdioma />
             </div>
+            <button
+              type="button"
+              onClick={alternar}
+              aria-label={escuro ? c.temaClaro : c.temaEscuro}
+              title={escuro ? c.temaClaro : c.temaEscuro}
+              className="flex h-10 w-10 items-center justify-center text-ink/65 transition-colors hover:text-ink"
+            >
+              <IconeTema escuro={escuro} />
+            </button>
+            {user && (
+              <Link
+                to="/perfil?aba=notificacoes"
+                aria-label={`${c.notificacoes}${porLer ? ` (${porLer})` : ''}`}
+                title={c.notificacoes}
+                className="relative flex h-10 w-10 items-center justify-center text-ink/65 transition-colors hover:text-ink"
+              >
+                <IconeSino />
+                {porLer > 0 && (
+                  <span className="absolute top-1.5 right-1 flex h-4 min-w-4 items-center justify-center bg-brand px-1 font-mono text-[9px] font-bold text-night">
+                    {porLer > 9 ? '9+' : porLer}
+                  </span>
+                )}
+              </Link>
+            )}
             <Link
               to={user ? '/perfil' : '/entrar'}
               className="hidden h-full items-center px-4 font-mono text-[10px] tracking-[0.12em] uppercase text-ink/65 transition-colors hover:text-ink sm:flex"
@@ -101,10 +168,17 @@ export default function Header() {
             </Link>
             <Link
               to="/candidatura"
-              className="hidden h-10 items-center bg-ink px-5 font-mono text-[10px] font-medium tracking-[0.12em] uppercase text-white transition-all hover:-translate-y-0.5 hover:bg-brand hover:text-ink sm:inline-flex"
+              className="hidden h-10 items-center bg-ink px-5 font-mono text-[10px] font-medium tracking-[0.12em] uppercase text-paper transition-all hover:-translate-y-0.5 hover:bg-brand hover:text-night sm:inline-flex"
             >
               {c.apresentar}
             </Link>
+            {votacaoVisivel && <Link
+              to="/votar"
+              className="ml-2 hidden h-10 items-center gap-2 border border-ink bg-brand px-4 font-mono text-[10px] font-medium tracking-[0.12em] uppercase text-night transition-all hover:-translate-y-0.5 hover:shadow-[3px_3px_0_0_var(--color-ink)] sm:inline-flex"
+            >
+              <svg viewBox="0 0 24 24" className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m9 12 2 2 4-4" /><path d="M5 7c0-1.1.9-2 2-2h10a2 2 0 0 1 2 2v12H5V7Z" /><path d="M22 19H2" /></svg>
+              {c.votar}
+            </Link>}
             <button
               type="button"
               onClick={() => setOpen(true)}
@@ -122,9 +196,9 @@ export default function Header() {
       </header>
 
       {open && (
-        <div className="fixed inset-0 z-60 flex flex-col bg-ink text-white lg:hidden">
+        <div className="fixed inset-0 z-60 flex flex-col bg-night text-white lg:hidden">
           <div className="flex h-16 items-center justify-between border-b border-white/10 px-5">
-            <div className="rounded-lg bg-white px-3 py-2">
+            <div className="rounded-lg bg-surface px-3 py-2">
               <img src="/logo/TECNATO.png" alt="TECNATO" className="h-8 w-auto" />
             </div>
             <button
@@ -166,9 +240,23 @@ export default function Header() {
               <Link
                 to="/candidatura"
                 onClick={() => setOpen(false)}
-                className="flex min-h-12 items-center justify-center rounded-full bg-brand px-6 py-3.5 text-sm font-semibold text-ink"
+                className="flex min-h-12 items-center justify-center rounded-full bg-brand px-6 py-3.5 text-sm font-semibold text-night"
               >
                 {c.apresentarLongo}
+              </Link>
+              {votacaoVisivel && <Link
+                to="/votar"
+                onClick={() => setOpen(false)}
+                className="flex min-h-12 items-center justify-center gap-2 border border-white/25 bg-white/5 px-6 py-3.5 text-sm font-semibold text-white"
+              >
+                {c.votarLongo}
+              </Link>}
+              <Link
+                to="/tecnocrata"
+                onClick={() => setOpen(false)}
+                className="flex min-h-12 items-center justify-center rounded-full border border-brand/60 px-6 py-3.5 text-sm font-semibold text-brand"
+              >
+                {c.tecnocrata}
               </Link>
               <Link
                 to={user ? '/perfil' : '/entrar'}
@@ -190,6 +278,17 @@ export default function Header() {
                 <span className="text-sm font-semibold">{c.idioma}</span>
                 <SeletorIdioma tom="escuro" />
               </div>
+              <button
+                type="button"
+                onClick={alternar}
+                aria-pressed={escuro}
+                className="flex w-full items-center justify-between rounded-full border border-white/25 px-5 py-3"
+              >
+                <span className="text-sm font-semibold">{c.tema}</span>
+                <span className={`relative h-6 w-11 border border-white/30 transition-colors ${escuro ? 'bg-brand text-night' : 'bg-white/10'}`}>
+                  <span className={`absolute top-0.5 h-4.5 w-4.5 bg-surface transition-all ${escuro ? 'left-5.5' : 'left-0.5'}`} />
+                </span>
+              </button>
             </div>
           </nav>
         </div>
