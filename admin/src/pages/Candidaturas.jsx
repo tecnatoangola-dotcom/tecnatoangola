@@ -4,6 +4,7 @@ import {
   CheckCircle2, ChevronRight, Columns3, Filter, History, List, MessageSquare, RefreshCw, Search, Sparkles, Trash2, X, XCircle,
 } from 'lucide-react'
 import { api } from '../api.js'
+import { useTempoReal } from '../lib/tempoReal.js'
 import {
   BotoesExportar, Botao, CabecalhoPagina, Campo, Carregando, Erro, EstadoVazio, INPUT, Modal, SeloTecnocrata,
   formatarData, useToast,
@@ -212,6 +213,10 @@ export default function Candidaturas() {
       .finally(() => setLoading(false))
   }, [])
   useEffect(() => { carregar() }, [carregar])
+  // Nova candidatura ou alteração feita noutra sessão: actualiza sem piscar
+  useTempoReal(() => {
+    api('/candidaturas').then((j) => setLinhas(j.candidaturas)).catch(() => {})
+  }, ['candidatura', 'tecnocrata'])
   useEffect(() => { localStorage.setItem('tec:vista-cand', vista) }, [vista])
 
   // Abrir directamente por link (?ref=TEC-XXXX, vindo de notificações)

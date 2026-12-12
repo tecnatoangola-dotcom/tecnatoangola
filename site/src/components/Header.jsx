@@ -4,6 +4,7 @@ import { NAV_LINKS, NAV_TEXTOS, whatsappUrl } from '../constants.js'
 import { useIdioma } from '../i18n/idioma.jsx'
 import { useAuth } from '../lib/authContext.js'
 import { useContadores } from '../lib/conta.js'
+import { useVotacaoVisivel } from '../lib/votacaoVisivel.js'
 import { useTema } from '../lib/tema.js'
 import SeletorIdioma from './SeletorIdioma.jsx'
 
@@ -79,6 +80,7 @@ export default function Header() {
   const { user } = useAuth()
   const { escuro, alternar } = useTema()
   const contadores = useContadores(user)
+  const votacaoVisivel = useVotacaoVisivel()
   const porLer = contadores.mensagens + contadores.notificacoes
   const { lang } = useIdioma()
   const c = T[lang]
@@ -170,13 +172,13 @@ export default function Header() {
             >
               {c.apresentar}
             </Link>
-            <Link
+            {votacaoVisivel && <Link
               to="/votar"
               className="ml-2 hidden h-10 items-center gap-2 border border-ink bg-brand px-4 font-mono text-[10px] font-medium tracking-[0.12em] uppercase text-night transition-all hover:-translate-y-0.5 hover:shadow-[3px_3px_0_0_var(--color-ink)] sm:inline-flex"
             >
               <svg viewBox="0 0 24 24" className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m9 12 2 2 4-4" /><path d="M5 7c0-1.1.9-2 2-2h10a2 2 0 0 1 2 2v12H5V7Z" /><path d="M22 19H2" /></svg>
               {c.votar}
-            </Link>
+            </Link>}
             <button
               type="button"
               onClick={() => setOpen(true)}
@@ -242,13 +244,13 @@ export default function Header() {
               >
                 {c.apresentarLongo}
               </Link>
-              <Link
+              {votacaoVisivel && <Link
                 to="/votar"
                 onClick={() => setOpen(false)}
                 className="flex min-h-12 items-center justify-center gap-2 border border-white/25 bg-white/5 px-6 py-3.5 text-sm font-semibold text-white"
               >
                 {c.votarLongo}
-              </Link>
+              </Link>}
               <Link
                 to="/tecnocrata"
                 onClick={() => setOpen(false)}

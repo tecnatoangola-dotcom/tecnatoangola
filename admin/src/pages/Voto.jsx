@@ -349,49 +349,95 @@ function Editor({ projeto, onFechar, onGuardado }) {
   )
 }
 
-// ── Configuração da votação (título, texto, aberta/fechada, prazo) ──
-function Configuracao({ config, onGuardada }) {
+// ── Configuração da votação no site: o que aparece e se aceita votos ──
+function LinhaInterruptor({ titulo, texto, ligado, onAlternar, desactivado = false }) {
+  return (
+    <li className={`flex items-center justify-between gap-4 px-5 py-4 ${desactivado ? 'opacity-45' : ''}`}>
+      <div className="min-w-0">
+        <p className="text-sm font-semibold">{titulo}</p>
+        <p className="mt-0.5 text-xs text-ink/60">{texto}</p>
+      </div>
+      <button
+        type="button"
+        role="switch"
+        aria-checked={ligado}
+        aria-label={titulo}
+        disabled={desactivado}
+        onClick={onAlternar}
+        className={`relative h-8 w-14 shrink-0 border transition-colors ${ligado ? 'border-ok bg-ok' : 'border-line bg-paper'}`}
+      >
+        <span className={`absolute top-1 h-5.5 w-5.5 transition-all ${ligado ? 'left-7 bg-white' : 'left-1 bg-ink/40'}`} />
+      </button>
+    </li>
+  )
+}
+
+function Configuracao({ config, publicados, onGuardada }) {
   const toast = useToast()
   const paraInput = (iso) => (iso ? new Date(new Date(iso).getTime() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 16) : '')
-  const [dados, setDados] = useState({ ativa: config.ativa !== false, titulo: config.titulo || '', texto: config.texto || '', encerra_em: paraInput(config.encerra_em) })
+  const [dados, setDados] = useState({
+    ativa: config.ativa === true,
+    botao_menu: config.botao_menu !== false,
+    votos_abertos: config.votos_abertos !== false,
+    titulo: config.titulo || '',
+    texto: config.texto || '',
+    encerra_em: paraInput(config.encerra_em),
+  })
   const [aGuardar, setAGuardar] = useState(false)
+  const set = (k, v) => setDados((d) => ({ ...d, [k]: v }))
   async function guardar() {
     setAGuardar(true)
     try {
       const r = await api('/votacao/config', { method: 'PUT', body: JSON.stringify({ ...dados, encerra_em: dados.encerra_em ? new Date(dados.encerra_em).toISOString() : null }) })
       onGuardada(r.config)
-      toast('Configuração da votação guardada.')
+      toast('Configuração da votação guardada — o site actualiza em menos de 2 minutos.')
     } catch (e) {
       toast(e.message, 'erro')
     } finally {
       setAGuardar(false)
     }
   }
+  const botaoVisivel = dados.ativa && dados.botao_menu && publicados > 0
   return (
-    <section className="border border-line bg-surface p-5">
-      <div className="flex flex-wrap items-center justify-between gap-3">
+    <section className="border border-line bg-surface">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-5 py-4">
         <div>
           <p className="admin-label text-ink/45">Votação no site</p>
-          <p className="mt-1 text-sm text-ink/65">Abre ou fecha a votação e escreve o texto do topo da página <span className="font-mono text-xs">/votar</span>.</p>
+          <p className="mt-1 text-sm text-ink/65">Controla o que os visitantes vêem. Nada aparece no site sem tu ligares aqui e guardares.</p>
         </div>
-        <button
-          type="button"
-          onClick={() => setDados((d) => ({ ...d, ativa: !d.ativa }))}
-          aria-pressed={dados.ativa}
-          className={`inline-flex min-h-10 items-center gap-3 border px-4 font-mono text-[10px] tracking-[0.1em] uppercase ${dados.ativa ? 'border-ok bg-ok text-white' : 'border-line bg-paper text-ink/65'}`}
-        >
-          <span className={`relative h-5 w-9 border ${dados.ativa ? 'border-white/60 bg-white/25' : 'border-line bg-surface'}`}>
-            <span className={`absolute top-0.5 h-3.5 w-3.5 transition-all ${dados.ativa ? 'left-4.5 bg-white' : 'left-0.5 bg-ink/40'}`} />
-          </span>
-          {dados.ativa ? 'Votação aberta' : 'Votação fechada'}
-        </button>
+        <span className={`inline-flex items-center gap-2 px-3 py-1.5 font-mono text-[10px] tracking-[0.1em] uppercase ${botaoVisivel ? 'bg-ok text-white' : 'bg-ink/10 text-ink/60'}`}>
+          <span className={`h-1.5 w-1.5 ${botaoVisivel ? 'animate-pulse bg-white' : 'bg-ink/40'}`} />
+          {botaoVisivel ? 'Botão Votar visível' : 'Botão Votar escondido'}
+        </span>
       </div>
-      <div className="mt-4 grid gap-3 lg:grid-cols-[1fr_1.6fr_auto] lg:items-end">
-        <Campo rotulo="Título (opcional)"><input className={INPUT} value={dados.titulo} onChange={(e) => setDados({ ...dados, titulo: e.target.value })} maxLength={120} placeholder="Vota nos projectos de Luanda" /></Campo>
-        <Campo rotulo="Texto (opcional)"><input className={INPUT} value={dados.texto} onChange={(e) => setDados({ ...dados, texto: e.target.value })} maxLength={600} placeholder="Podes votar uma vez por dia em cada projecto." /></Campo>
-        <Campo rotulo="Encerra em (opcional)"><input type="datetime-local" className={INPUT} value={dados.encerra_em} onChange={(e) => setDados({ ...dados, encerra_em: e.target.value })} /></Campo>
+      <ul className="divide-y divide-line">
+        <LinhaInterruptor
+          titulo="Mostrar a votação no site"
+          texto="Liga a página /votar e as páginas dos projectos. Desligado: nada da votação aparece no site."
+          ligado={dados.ativa}
+          onAlternar={() => set('ativa', !dados.ativa)}
+        />
+        <LinhaInterruptor
+          titulo="Botão «Votar» no menu do site"
+          texto={publicados > 0 ? 'Mostra o botão amarelo Votar no cabeçalho (computador e telemóvel). Desliga para esconder o botão e manter só o acesso por link.' : 'Aparece quando houver pelo menos um projecto publicado.'}
+          ligado={dados.botao_menu}
+          desactivado={!dados.ativa}
+          onAlternar={() => set('botao_menu', !dados.botao_menu)}
+        />
+        <LinhaInterruptor
+          titulo="Aceitar votos"
+          texto="Desliga para mostrar os projectos sem deixar votar (ex.: votação em pausa ou terminada)."
+          ligado={dados.votos_abertos}
+          desactivado={!dados.ativa}
+          onAlternar={() => set('votos_abertos', !dados.votos_abertos)}
+        />
+      </ul>
+      <div className="grid gap-3 border-t border-line px-5 py-4 lg:grid-cols-[1fr_1.6fr_auto] lg:items-end">
+        <Campo rotulo="Título (opcional)"><input className={INPUT} value={dados.titulo} onChange={(e) => set('titulo', e.target.value)} maxLength={120} placeholder="Vota nos projectos que vão mudar Angola." /></Campo>
+        <Campo rotulo="Texto (opcional)"><input className={INPUT} value={dados.texto} onChange={(e) => set('texto', e.target.value)} maxLength={600} placeholder="Podes votar uma vez por dia em cada projecto." /></Campo>
+        <Campo rotulo="Encerra em (opcional)"><input type="datetime-local" className={INPUT} value={dados.encerra_em} onChange={(e) => set('encerra_em', e.target.value)} /></Campo>
       </div>
-      <div className="mt-4 flex justify-end"><Botao variante="primario" Icone={Save} aCarregar={aGuardar} onClick={guardar}>Guardar configuração</Botao></div>
+      <div className="flex justify-end border-t border-line bg-paper px-5 py-3"><Botao variante="primario" Icone={Save} aCarregar={aGuardar} onClick={guardar}>Guardar configuração</Botao></div>
     </section>
   )
 }
@@ -487,7 +533,7 @@ export default function Voto() {
           </div>
 
           <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_320px]">
-            <Configuracao key={dados.config?.actualizado_em || 'config'} config={dados.config || {}} onGuardada={(config) => setDados((d) => ({ ...d, config }))} />
+            <Configuracao key={dados.config?.actualizado_em || 'config'} config={dados.config || {}} publicados={totais.publicados} onGuardada={(config) => setDados((d) => ({ ...d, config }))} />
             <section className="border border-line bg-surface p-5">
               <p className="admin-label text-ink/45">Mais votados</p>
               {ranking.length === 0 ? <p className="mt-3 text-sm text-ink/50">Ainda sem projectos publicados.</p> : (

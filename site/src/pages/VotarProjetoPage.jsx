@@ -21,6 +21,8 @@ const T = {
     apoio: 'Gostaste? Apoia com o teu voto — podes votar uma vez por dia.',
     naoEncontrado: 'Projecto não encontrado',
     naoEncontradoTexto: 'Este projecto não existe ou já não está em votação.',
+    oculta: 'A votação ainda não abriu.',
+    ocultaTexto: 'Quando a votação abrir, este projecto fica disponível aqui.',
     aCarregar: 'A carregar…',
     aberta: 'Votação aberta',
     abertaAte: (d) => `Votação aberta até ${d}`,
@@ -43,6 +45,8 @@ const T = {
     apoio: 'Like it? Support it with your vote — you can vote once a day.',
     naoEncontrado: 'Project not found',
     naoEncontradoTexto: 'This project does not exist or is no longer in the vote.',
+    oculta: 'Voting has not opened yet.',
+    ocultaTexto: 'When voting opens, this project will be available here.',
     aCarregar: 'Loading…',
     aberta: 'Voting open',
     abertaAte: (d) => `Voting open until ${d}`,
@@ -123,9 +127,9 @@ export default function VotarProjetoPage() {
   if (erro) {
     return (
       <section className="mx-auto max-w-[1440px] border-x border-line px-5 py-24 text-center sm:px-8">
-        <p className="text-4xl font-semibold tracking-[-0.05em]">{erro.status === 404 ? c.naoEncontrado : erro.message}</p>
-        {erro.status === 404 && <p className="mt-3 text-ink/60">{c.naoEncontradoTexto}</p>}
-        <Link to="/votar" className="mt-8 inline-flex min-h-12 items-center bg-ink px-6 font-mono text-[11px] tracking-[0.12em] text-paper uppercase">{c.voltar}</Link>
+        <p className="text-4xl font-semibold tracking-[-0.05em]">{erro.dados?.oculta ? c.oculta : erro.status === 404 ? c.naoEncontrado : erro.message}</p>
+        {erro.status === 404 && <p className="mt-3 text-ink/60">{erro.dados?.oculta ? c.ocultaTexto : c.naoEncontradoTexto}</p>}
+        <Link to={erro.dados?.oculta ? '/' : '/votar'} className="mt-8 inline-flex min-h-12 items-center bg-ink px-6 font-mono text-[11px] tracking-[0.12em] text-paper uppercase">{c.voltar}</Link>
       </section>
     )
   }

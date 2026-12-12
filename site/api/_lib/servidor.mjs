@@ -1,5 +1,6 @@
 // Utilitários partilhados pelas funções da Vercel do site (/api/conta, /api/tecnocrata).
 // Ficheiros começados por "_" não são publicados como funções pela Vercel.
+import { createHash } from 'node:crypto'
 import { createClient } from '@supabase/supabase-js'
 
 const SUPABASE_URL = process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL
@@ -10,6 +11,57 @@ export const sb = SUPABASE_URL && SERVICE_KEY
   : null
 
 export const BUCKET = process.env.SUPABASE_BUCKET || 'candidaturas'
+
+// ── Tempo real (Supabase Realtime · broadcast) ──
+// O servidor envia só um "sinal" (sem dados pessoais) para um canal cujo nome é um
+// hash secreto: o browser recebe-o e volta a pedir os dados à API com a sessão.
+// O admin usa o mesmo cálculo (admin/server/tempoReal.js).
+export function topicoDe(id) {
+  return `tec-${createHash('sha256').update(`${SERVICE_KEY}:tempo-real:${id}`).digest('hex').slice(0, 32)}`
+}
+export const topicoUtilizador = (userId) => topicoDe(`u:${userId}`)
+export const TOPICO_ADMIN = () => topicoDe('admin')
+
+export async function sinal(topico, evento, payload = {}) {
+  if (!SUPABASE_URL || !SERVICE_KEY || !topico) return
+  const ctrl = new AbortController()
+  const timer = setTimeout(() => ctrl.abort(), 3000)
+  try {
+    await fetch(`${SUPABASE_URL}/realtime/v1/api/broadcast`, {
+      method: 'POST',
+      headers: { apikey: SERVICE_KEY, Authorization: `Bearer ${SERVICE_KEY}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ messages: [{ topic: topico, event: evento, payload }] }),
+      signal: ctrl.signal,
+    })
+  } catch (e) {
+    console.warn('[tempo-real] sinal falhou:', e.message)
+  } finally {
+    clearTimeout(timer)
+  }
+}
+
+// Chamada ao modelo de IA (NVIDIA, compatível com OpenAI).
+export async function chamarIA(mensagens, { maxTokens = 900, temperatura = 0.3, timeoutMs = 25_000 } = {}) {
+  const chave = process.env.NVIDIA_API_KEY
+  if (!chave) throw new Error('sem chave de IA')
+  const modelo = process.env.ATENDIMENTO_MODEL || process.env.TECNOCRATA_MODEL || process.env.NVIDIA_MODEL || 'nvidia/nemotron-3-ultra-550b-a55b'
+  const ctrl = new AbortController()
+  const timer = setTimeout(() => ctrl.abort(), timeoutMs)
+  try {
+    const r = await fetch('https://integrate.api.nvidia.com/v1/chat/completions', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${chave}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ model: modelo, messages: mensagens, max_tokens: maxTokens, temperature: temperatura }),
+      signal: ctrl.signal,
+    })
+    if (!r.ok) throw new Error(`IA ${r.status}`)
+    const data = await r.json()
+    return String(data.choices?.[0]?.message?.content || '')
+      .replace(/<think>[\s\S]*?<\/think>/gi, '').replace(/<think>[\s\S]*$/i, '').trim()
+  } finally {
+    clearTimeout(timer)
+  }
+}
 
 export { AREAS, MUNICIPIOS, escolherDaLista, normalizar } from '../../src/lib/regrasCandidatura.js'
 
@@ -134,6 +186,9 @@ export async function notificar(entrada) {
       link: entrada.link || null,
     })
     if (error) throw error
+    // Avisa o browser do destinatário em tempo real
+    const topico = entrada.destino === 'admin' ? TOPICO_ADMIN() : entrada.user_id ? topicoUtilizador(entrada.user_id) : null
+    await sinal(topico, entrada.tipo || 'sistema', { titulo: String(entrada.titulo).slice(0, 120) })
   } catch (e) {
     console.warn('[notificacoes] não registada:', e.message)
   }

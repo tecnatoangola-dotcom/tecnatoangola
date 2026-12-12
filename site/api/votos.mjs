@@ -135,8 +135,12 @@ async function lerConfig() {
   const { data } = await sb.from('site_conteudo').select('valor').eq('chave', 'votacao').maybeSingle()
   const v = data?.valor || {}
   const encerrada = v.encerra_em ? new Date(v.encerra_em).getTime() < Date.now() : false
+  // A votação só aparece no site quando o admin a liga explicitamente (aba Voto).
+  const visivel = v.ativa === true
   return {
-    aberta: v.ativa !== false && !encerrada,
+    visivel,
+    botaoMenu: visivel && v.botao_menu !== false,
+    aberta: visivel && v.votos_abertos !== false && !encerrada,
     encerrada,
     titulo: v.titulo || '',
     texto: v.texto || '',
@@ -159,6 +163,23 @@ export default async function handler(req, res) {
       const accao = String(req.query?.accao || 'lista')
       const config = await lerConfig()
       const passe = lerPasse(req)
+
+      // Estado leve para o cabeçalho decidir se mostra o botão "Votar"
+      if (accao === 'estado') {
+        let publicados = 0
+        if (config.visivel) {
+          const { count } = await sb.from('votacao_projetos').select('id', { count: 'exact', head: true }).eq('estado', 'publicado')
+          publicados = count || 0
+        }
+        res.setHeader('Cache-Control', 'public, s-maxage=30, stale-while-revalidate=60')
+        return res.status(200).json({ visivel: config.botaoMenu && publicados > 0, pagina: config.visivel, aberta: config.aberta, publicados })
+      }
+
+      // Enquanto o admin não liga a votação, o site não mostra nada.
+      if (!config.visivel) {
+        if (accao === 'projeto') return res.status(404).json({ error: 'A votação ainda não está aberta.', oculta: true })
+        return res.status(200).json({ config, projetos: [], votadosHoje: [], canais: canaisDisponiveis(), oculta: true })
+      }
 
       if (accao === 'projeto') {
         const slug = String(req.query?.slug || '').slice(0, 120)
@@ -191,6 +212,7 @@ export default async function handler(req, res) {
 
     if (corpo.accao === 'pedir_codigo') {
       if (limiteExcedido(`votos:codigo:${ip}`, 6)) return res.status(429).json({ error: 'Demasiados pedidos de código. Espera um minuto.' })
+      if (!(await lerConfig()).aberta) return res.status(403).json({ error: 'A votação está fechada de momento.' })
       const canal = corpo.canal === 'whatsapp' ? 'whatsapp' : 'email'
       if (!canaisDisponiveis()[canal]) {
         return res.status(503).json({ error: canal === 'email' ? 'A confirmação por email ainda não está disponível.' : 'A confirmação por WhatsApp ainda não está disponível.' })

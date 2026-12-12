@@ -11,9 +11,76 @@
 // POST { accao: 'notificacoes_lidas', ids? }
 // POST { accao: 'candidatura_registada', referencia } → histórico + aviso ao admin após o formulário
 import {
-  auditar, corpoDe, historico, ipDe, limiteExcedido, nomeDe,
-  notificar, prepararPedido, sb, tabelaEmFalta, utilizadorDe,
+  auditar, chamarIA, corpoDe, ESTADO_LABEL, historico, ipDe, limiteExcedido, nomeDe,
+  notificar, prepararPedido, sb, sinal, tabelaEmFalta, TOPICO_ADMIN, topicoUtilizador, utilizadorDe,
 } from './_lib/servidor.mjs'
+
+export const maxDuration = 60
+
+// Nome usado nas respostas automáticas (o painel mostra-as com a etiqueta "IA").
+const NOME_IA = 'Assistente TECNATO · IA'
+
+async function lerAtendimento() {
+  const { data } = await sb.from('site_conteudo').select('valor').eq('chave', 'atendimento_ia').maybeSingle()
+  return { ativo: false, pausa_min: 30, ...(data?.valor || {}) }
+}
+
+function promptAtendimento(nome, candidaturas) {
+  const lista = candidaturas.length
+    ? candidaturas.map((c) => `- ${c.projecto} (${c.referencia}): estado "${ESTADO_LABEL[c.status] || c.status}"${c.admin_nota ? `; nota da equipa: "${c.admin_nota}"` : ''}`).join('\n')
+    : '- (ainda não tem candidaturas)'
+  return `És o assistente de atendimento do TECNATO (plataforma angolana que descobre e apoia talentos e projectos), a responder nas mensagens do perfil de ${nome}. Falas português de Angola, com simpatia e frases curtas.
+
+O que sabes e podes explicar:
+- Candidatar: em tecnatoangola.com/candidatura (formulário) ou em tecnatoangola.com/tecnocrata (a agente Tecnocrata ajuda a preencher). É preciso um vídeo da equipa (até 60 s e 50 MB) e uma foto da equipa.
+- Estados de uma candidatura: Enviada → Em verificação → Aprovada ou Não seleccionada. As mudanças aparecem no perfil (aba Candidaturas) e nas notificações.
+- O perfil pode ficar público (aba "Perfil público") e o link pode ser partilhado.
+- A equipa humana do TECNATO lê todas as mensagens e pode responder também.
+
+Candidaturas deste utilizador:
+${lista}
+
+Regras:
+- Não inventes datas, prazos, decisões, prémios, critérios ou contactos. Não prometas aprovações.
+- Se não souberes ou se for um assunto que só a equipa pode decidir, diz que a equipa TECNATO vai responder aqui em breve.
+- Nunca peças palavras-passe nem códigos.
+- Responde em markdown simples, no máximo 120 palavras.`
+}
+
+async function responderComIA(user) {
+  const atendimento = await lerAtendimento()
+  if (!atendimento.ativo) return { respondida: false, motivo: 'desligado' }
+  const { data: recentes } = await sb.from('mensagens').select('autor_tipo, autor_nome, conteudo, criado_em')
+    .eq('user_id', user.id).order('criado_em', { ascending: false }).limit(16)
+  const historicoMsgs = (recentes || []).reverse()
+  const ultima = historicoMsgs[historicoMsgs.length - 1]
+  if (!ultima || ultima.autor_tipo !== 'utilizador') return { respondida: false, motivo: 'sem pergunta' }
+  // Se um admin respondeu há pouco, a IA fica calada (a conversa é humana).
+  const limite = Date.now() - (atendimento.pausa_min || 30) * 60_000
+  const humanoRecente = historicoMsgs.some((m) => m.autor_tipo === 'admin' && m.autor_nome !== NOME_IA && new Date(m.criado_em).getTime() > limite)
+  if (humanoRecente) return { respondida: false, motivo: 'humano' }
+  if (limiteExcedido(`ia:${user.id}`, 4)) return { respondida: false, motivo: 'limite' }
+
+  const [{ data: perfil }, { data: cands }] = await Promise.all([
+    sb.from('perfis').select('nome').eq('user_id', user.id).maybeSingle(),
+    sb.from('candidaturas').select('referencia, projecto, status, admin_nota').eq('user_id', user.id).order('created_at', { ascending: false }).limit(10),
+  ])
+  const nome = nomeDe(user, perfil)
+  const resposta = await chamarIA([
+    { role: 'system', content: promptAtendimento(nome, cands || []) },
+    ...historicoMsgs.map((m) => ({ role: m.autor_tipo === 'utilizador' ? 'user' : 'assistant', content: m.conteudo.slice(0, 2000) })),
+  ])
+  if (!resposta) return { respondida: false, motivo: 'vazia' }
+  const { data, error } = await sb.from('mensagens').insert({
+    user_id: user.id, autor_tipo: 'admin', autor_nome: NOME_IA, conteudo: resposta.slice(0, 3000), lida_admin: false,
+  }).select('id, autor_tipo, autor_nome, conteudo, referencia, criado_em, lida_admin').single()
+  if (error) throw error
+  await Promise.all([
+    sinal(topicoUtilizador(user.id), 'mensagem', { titulo: 'Nova resposta' }),
+    sinal(TOPICO_ADMIN(), 'mensagem', { user_id: user.id }),
+  ])
+  return { respondida: true, mensagem: data }
+}
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 const CAMPOS_PUBLICOS = ['nome', 'municipio', 'bio', 'foto', 'projectos_aprovados', 'whatsapp']
@@ -59,10 +126,20 @@ export default async function handler(req, res) {
       if (campos.has('whatsapp')) publico.whatsapp = perfil.whatsapp || null
       if (campos.has('foto')) publico.foto_url = await fotoAssinada(perfil.foto_path)
       if (campos.has('projectos_aprovados')) {
-        publico.projectos = await seguro(
-          sb.from('candidaturas').select('projecto, area, municipio, selo_tecnocrata, avaliado_em')
+        const aprovados = await seguro(
+          sb.from('candidaturas').select('referencia, equipa, projecto, area, municipio, descricao, selo_tecnocrata, avaliado_em')
             .eq('user_id', id).eq('status', 'aprovada').order('avaliado_em', { ascending: false }).limit(12),
         )
+        // Junta a montra da votação (capa, resumo, link) quando o projecto está publicado
+        const refs = aprovados.map((p) => p.referencia)
+        const montras = refs.length
+          ? await seguro(sb.from('votacao_projetos').select('referencia, slug, capa_url, resumo').in('referencia', refs).eq('estado', 'publicado'))
+          : []
+        const porRef = new Map(montras.map((m) => [m.referencia, m]))
+        publico.projectos = aprovados.map(({ referencia, descricao, ...p }) => {
+          const m = porRef.get(referencia)
+          return { ...p, resumo: m?.resumo || (descricao ? `${descricao.slice(0, 180)}${descricao.length > 180 ? '…' : ''}` : null), capa_url: m?.capa_url || null, votacao_slug: m?.slug || null }
+        })
       }
       return res.status(200).json({ perfil: publico })
     }
@@ -94,6 +171,21 @@ export default async function handler(req, res) {
 
     if (req.method === 'GET' && accao === 'contadores') {
       return res.status(200).json(await contadores(user.id))
+    }
+
+    // Canal de tempo real deste utilizador (nome secreto; só recebe sinais sem dados)
+    if (req.method === 'GET' && accao === 'tempo_real') {
+      return res.status(200).json({ topico: topicoUtilizador(user.id) })
+    }
+
+    // Resposta automática por IA à última mensagem (se o admin a tiver ligado)
+    if (req.method === 'POST' && accao === 'resposta_ia') {
+      try {
+        return res.status(200).json(await responderComIA(user))
+      } catch (e) {
+        console.warn('[conta] resposta IA falhou:', e.message)
+        return res.status(200).json({ respondida: false, motivo: 'erro' })
+      }
     }
 
     if (req.method === 'GET' && accao === 'resumo') {
@@ -129,8 +221,11 @@ export default async function handler(req, res) {
         if (tabelaEmFalta(error)) return res.status(200).json({ mensagens: [], migracao_pendente: true })
         throw error
       }
-      await sb.from('mensagens').update({ lida_utilizador: true }).eq('user_id', user.id).eq('autor_tipo', 'admin').eq('lida_utilizador', false)
-      return res.status(200).json({ mensagens: data || [] })
+      const [, atendimento] = await Promise.all([
+        sb.from('mensagens').update({ lida_utilizador: true }).eq('user_id', user.id).eq('autor_tipo', 'admin').eq('lida_utilizador', false),
+        lerAtendimento().catch(() => ({ ativo: false })),
+      ])
+      return res.status(200).json({ mensagens: data || [], atendimento_ia: Boolean(atendimento.ativo) })
     }
 
     if (req.method === 'GET' && accao === 'notificacoes') {

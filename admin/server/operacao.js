@@ -5,6 +5,10 @@
 // esforço": se a migração ainda não tiver sido aplicada, o painel continua a
 // funcionar e só regista um aviso no log.
 
+import { configTempoReal, sinal, topicoAdmin, topicoUtilizador } from './tempoReal.js'
+
+export const NOME_IA = 'Assistente TECNATO · IA'
+
 const ESTADOS = ['submetida', 'em_verificacao', 'aprovada', 'rejeitada']
 const ESTADO_LABEL = {
   submetida: 'Enviada',
@@ -56,6 +60,8 @@ export function criarRegistos(sb) {
         link: entrada.link || null,
       })
       if (error) throw error
+      const topico = entrada.destino === 'admin' ? topicoAdmin() : entrada.user_id ? topicoUtilizador(entrada.user_id) : null
+      await sinal(topico, entrada.tipo || 'sistema', { titulo: String(entrada.titulo).slice(0, 120) })
     } catch (e) {
       console.warn('[notificacoes] não registada:', e.message)
     }
@@ -301,7 +307,9 @@ export function registarRotasOperacao(app, ctx) {
       if (tabelaEmFalta(error)) return res.json({ mensagens: [], migracao_pendente: true })
       throw error
     }
-    await sb.from('mensagens').update({ lida_admin: true }).eq('user_id', userId).eq('lida_admin', false)
+    const { data: marcadas } = await sb.from('mensagens').update({ lida_admin: true }).eq('user_id', userId).eq('lida_admin', false).select('id')
+    // O utilizador vê o "lida" na hora
+    if (marcadas?.length) await sinal(topicoUtilizador(userId), 'lida')
     res.json({ mensagens: data || [] })
   }))
 
@@ -332,8 +340,39 @@ export function registarRotasOperacao(app, ctx) {
         accao: 'mensagem.enviar', alvo_tipo: 'utilizador', alvo_id: userId,
         detalhes: { referencia, caracteres: conteudo.length }, ip: ipDe(req),
       }),
+      sinal(topicoAdmin(), 'mensagem', { user_id: userId }),
     ])
     res.json({ ok: true, mensagem: data })
+  }))
+
+  // ── Tempo real: configuração para o browser do painel ──
+  app.get('/api/tempo-real', requireAdmin, (_req, res) => {
+    res.json(configTempoReal())
+  })
+
+  // ── Atendimento por IA nas mensagens (liga/desliga) ──
+  // Guardado em site_conteudo('atendimento_ia'): é só um interruptor, sem segredos.
+  async function lerAtendimento() {
+    const { data } = await sb.from('site_conteudo').select('valor, actualizado_em, actualizado_por').eq('chave', 'atendimento_ia').maybeSingle()
+    return { ativo: false, pausa_min: 30, ...(data?.valor || {}), actualizado_em: data?.actualizado_em || null, actualizado_por: data?.actualizado_por || null }
+  }
+  app.get('/api/atendimento-ia', requireAdmin, requireService, asyncRoute(async (_req, res) => {
+    res.json(await lerAtendimento())
+  }))
+  app.put('/api/atendimento-ia', requireAdmin, requireService, asyncRoute(async (req, res) => {
+    const pausa = Math.max(5, Math.min(240, Number(req.body?.pausa_min) || 30))
+    const valor = { ativo: Boolean(req.body?.ativo), pausa_min: pausa }
+    const { error } = await sb.from('site_conteudo').upsert(
+      { chave: 'atendimento_ia', valor, actualizado_em: new Date().toISOString(), actualizado_por: req.admin.email },
+      { onConflict: 'chave' },
+    )
+    if (error) throw error
+    await registos.auditar({
+      actor_tipo: 'admin', actor: req.admin.email, actor_nome: req.admin.name,
+      accao: valor.ativo ? 'atendimento_ia.ligar' : 'atendimento_ia.desligar', alvo_tipo: 'mensagens', alvo_id: 'atendimento_ia', detalhes: valor, ip: ipDe(req),
+    })
+    await sinal(topicoAdmin(), 'atendimento_ia', { ativo: valor.ativo })
+    res.json(await lerAtendimento())
   }))
 
   // ── Rascunhos da Tecnocrata ──

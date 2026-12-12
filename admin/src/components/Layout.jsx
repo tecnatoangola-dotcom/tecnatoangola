@@ -8,6 +8,7 @@ import { api, clearSession, getAdmin } from '../api.js'
 import { useTema } from '../lib/tema.js'
 import ChatAdmin from './ChatAdmin.jsx'
 import { Carregando, tempoRelativo, useToast } from './ui.jsx'
+import { desligarTempoReal, ligarTempoReal, useTempoReal } from '../lib/tempoReal.js'
 
 const GRUPOS = [
   {
@@ -194,16 +195,26 @@ export default function Layout() {
       .then((c) => {
         // Aviso imediato quando entra uma candidatura com selo Tecnocrata
         if (anterior.current && c.selo_novas > (anterior.current.selo_novas || 0)) toast('Nova candidatura com selo Tecnocrata recebida.')
-        else if (anterior.current && c.mensagens > (anterior.current.mensagens || 0)) toast('Nova mensagem de um utilizador.')
         anterior.current = c
         setContadores(c)
       })
       .catch(() => {})
   }, [toast])
 
+  // Sinais em tempo real: aviso imediato do que chegou
+  useTempoReal((evento, payload) => {
+    if (evento === 'mensagem' && payload?.titulo) toast(payload.titulo)
+    else if ((evento === 'candidatura' || evento === 'tecnocrata') && payload?.titulo) toast(payload.titulo)
+  })
+
+  useEffect(() => {
+    ligarTempoReal()
+    return () => desligarTempoReal()
+  }, [])
+
   useEffect(() => {
     carregarContadores()
-    const i = setInterval(carregarContadores, 20_000)
+    const i = setInterval(carregarContadores, 15_000)
     window.addEventListener('tecnato:contadores', carregarContadores)
     return () => { clearInterval(i); window.removeEventListener('tecnato:contadores', carregarContadores) }
   }, [carregarContadores])

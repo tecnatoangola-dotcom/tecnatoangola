@@ -44,10 +44,12 @@ export const conta = {
   marcarLidas: (ids) => pedirApi('/api/conta', { metodo: 'POST', corpo: { accao: 'notificacoes_lidas', ids } }),
   guardarPerfil: (campos) => pedirApi('/api/conta', { metodo: 'POST', corpo: { accao: 'perfil', ...campos } }),
   publico: (id) => pedirApi('/api/conta', { query: { accao: 'publico', id }, semSessao: true }),
+  respostaIa: () => pedirApi('/api/conta', { metodo: 'POST', corpo: { accao: 'resposta_ia' } }),
   candidaturaRegistada: (referencia) => pedirApi('/api/conta', { metodo: 'POST', corpo: { accao: 'candidatura_registada', referencia } }),
 }
 
-// Contadores de mensagens/notificações por ler (para o cabeçalho), a cada minuto.
+// Contadores de mensagens/notificações por ler (para o cabeçalho). Ligam também o
+// canal de tempo real: cada sinal do servidor actualiza os contadores na hora.
 export function useContadores(user) {
   const [contadores, setContadores] = useState({ mensagens: 0, notificacoes: 0 })
 
@@ -59,12 +61,14 @@ export function useContadores(user) {
       conta.contadores().then((c) => activo && setContadores(c)).catch(() => {})
     }
     carregar()
+    import('./tempoReal.js').then((m) => m.ligarTempoReal(user.id)).catch(() => {})
     const intervalo = setInterval(carregar, 60_000)
     window.addEventListener('tecnato:contadores', carregar)
     return () => {
       activo = false
       clearInterval(intervalo)
       window.removeEventListener('tecnato:contadores', carregar)
+      import('./tempoReal.js').then((m) => m.desligarTempoReal()).catch(() => {})
     }
   }, [user])
 

@@ -163,7 +163,7 @@ export function registarRotasVotacao(app, ctx) {
 
   async function lerConfig() {
     const { data } = await sb.from('site_conteudo').select('valor, actualizado_em, actualizado_por').eq('chave', 'votacao').maybeSingle()
-    return { ativa: true, titulo: '', texto: '', encerra_em: null, ...(data?.valor || {}), actualizado_em: data?.actualizado_em || null, actualizado_por: data?.actualizado_por || null }
+    return { ativa: false, titulo: '', texto: '', encerra_em: null, ...(data?.valor || {}), actualizado_em: data?.actualizado_em || null, actualizado_por: data?.actualizado_por || null }
   }
 
   // ── Lista completa (com totais de votos) ──
@@ -292,7 +292,7 @@ export function registarRotasVotacao(app, ctx) {
       if (Number.isNaN(d.getTime())) throw erroHttp(400, 'Data de encerramento inválida.')
       encerra = d.toISOString()
     }
-    const valor = { ativa: corpo.ativa !== false, titulo: texto(corpo.titulo, 120), texto: texto(corpo.texto, 600), encerra_em: encerra }
+    const valor = { ativa: corpo.ativa === true, botao_menu: corpo.botao_menu !== false, votos_abertos: corpo.votos_abertos !== false, titulo: texto(corpo.titulo, 120), texto: texto(corpo.texto, 600), encerra_em: encerra }
     const { error } = await sb.from('site_conteudo').upsert(
       { chave: 'votacao', valor, actualizado_em: new Date().toISOString(), actualizado_por: req.admin.email },
       { onConflict: 'chave' },

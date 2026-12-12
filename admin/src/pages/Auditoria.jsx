@@ -23,6 +23,8 @@ const ACCOES = {
   'votacao.oculto': 'Escondeu um projecto da votação',
   'votacao.rascunho': 'Voltou um projecto da votação a rascunho',
   'votacao.config': 'Mudou a configuração da votação',
+  'atendimento_ia.ligar': 'Ligou o atendimento por IA nas mensagens',
+  'atendimento_ia.desligar': 'Desligou o atendimento por IA nas mensagens',
 }
 const ACTORES = { admin: { label: 'Admin', Icon: Shield, style: 'bg-night text-white' }, utilizador: { label: 'Utilizador', Icon: User, style: 'bg-ink/10 text-ink' }, tecnocrata: { label: 'Tecnocrata', Icon: Bot, style: 'bg-brand text-night' }, sistema: { label: 'Sistema', Icon: History, style: 'bg-ink/10 text-ink' } }
 
