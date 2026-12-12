@@ -25,6 +25,8 @@ const ParticiparPage = lazy(() => import('./pages/ParticiparPage.jsx'))
 const Perfil = lazy(() => import('./pages/Perfil.jsx'))
 const PerfilPublicoPage = lazy(() => import('./pages/PerfilPublicoPage.jsx'))
 const TecnocrataPage = lazy(() => import('./pages/TecnocrataPage.jsx'))
+const VotarPage = lazy(() => import('./pages/VotarPage.jsx'))
+const VotarProjetoPage = lazy(() => import('./pages/VotarProjetoPage.jsx'))
 const PoliticaPrivacidade = lazy(() => import('./pages/PoliticaPrivacidade.jsx'))
 const ProjectoPage = lazy(() => import('./pages/ProjectoPage.jsx'))
 const QuemSomos = lazy(() => import('./pages/QuemSomos.jsx'))
@@ -82,6 +84,8 @@ export default function App() {
                 <Route path="/registar" element={<Registar />} />
                 <Route path="/perfil" element={<Perfil />} />
                 <Route path="/tecnocrata" element={<TecnocrataPage />} />
+                <Route path="/votar" element={<VotarPage />} />
+                <Route path="/votar/:slug" element={<VotarProjetoPage />} />
                 <Route path="/p/:id" element={<PerfilPublicoPage />} />
                 <Route path="/recuperar" element={<Recuperar />} />
                 <Route path="/redefinir" element={<Redefinir />} />

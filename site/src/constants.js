@@ -25,6 +25,7 @@ export const NAV_LINKS = [
   { href: '/como-funciona', chave: 'comoFunciona' },
   { href: '/participar', chave: 'participar' },
   { href: '/candidatura', chave: 'candidatura' },
+  { href: '/votar', chave: 'votar' },
   { href: '/quem-somos', chave: 'quemSomos' },
   { href: '/faq', chave: 'faq' },
 ]
@@ -36,6 +37,7 @@ export const NAV_TEXTOS = {
     comoFunciona: 'Como funciona',
     participar: 'Participar',
     candidatura: 'Candidatura',
+    votar: 'Votação',
     quemSomos: 'Quem somos',
     faq: 'FAQ',
   },
@@ -45,6 +47,7 @@ export const NAV_TEXTOS = {
     comoFunciona: 'How it works',
     participar: 'Take part',
     candidatura: 'Apply',
+    votar: 'Vote',
     quemSomos: 'About us',
     faq: 'FAQ',
   },

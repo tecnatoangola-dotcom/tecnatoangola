@@ -139,3 +139,16 @@
     }
   }
 }
+
+/* ── Votação ── */
+@keyframes voto-pop {
+  0% { transform: scale(0.4); opacity: 0; }
+  60% { transform: scale(1.12); opacity: 1; }
+  100% { transform: scale(1); }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .voto-entra { animation: rise-in 600ms cubic-bezier(0.16, 1, 0.3, 1) both; }
+  .voto-sobe { animation: rise-in 280ms cubic-bezier(0.16, 1, 0.3, 1) both; }
+  .voto-pop { animation: voto-pop 520ms cubic-bezier(0.34, 1.56, 0.64, 1) both; }
+}

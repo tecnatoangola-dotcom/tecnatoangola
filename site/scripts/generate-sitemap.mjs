@@ -15,6 +15,7 @@ const DIST_DIR = path.resolve('dist')
 const routes = [
   { path: '/', changefreq: 'weekly', priority: 1.0 },
   { path: '/candidatura', changefreq: 'weekly', priority: 0.9 },
+  { path: '/votar', changefreq: 'daily', priority: 0.9 },
   { path: '/areas', changefreq: 'weekly', priority: 0.9 },
   { path: '/como-funciona', changefreq: 'monthly', priority: 0.8 },
   { path: '/participar', changefreq: 'weekly', priority: 0.9 },

@@ -18,6 +18,11 @@ const ACCOES = {
   'sessao.entrar': 'Entrou no painel',
   'tecnocrata.reiniciar': 'Recomeçou um rascunho com a Tecnocrata',
   'tecnocrata.video_falhou': 'Falhou o envio de vídeo',
+  'votacao.editar': 'Editou a montra de um projecto (Voto)',
+  'votacao.publicado': 'Publicou um projecto na votação',
+  'votacao.oculto': 'Escondeu um projecto da votação',
+  'votacao.rascunho': 'Voltou um projecto da votação a rascunho',
+  'votacao.config': 'Mudou a configuração da votação',
 }
 const ACTORES = { admin: { label: 'Admin', Icon: Shield, style: 'bg-night text-white' }, utilizador: { label: 'Utilizador', Icon: User, style: 'bg-ink/10 text-ink' }, tecnocrata: { label: 'Tecnocrata', Icon: Bot, style: 'bg-brand text-night' }, sistema: { label: 'Sistema', Icon: History, style: 'bg-ink/10 text-ink' } }
 

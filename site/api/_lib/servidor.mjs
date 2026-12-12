@@ -37,7 +37,7 @@ export function prepararPedido(req, res, metodos = 'GET,POST,OPTIONS') {
     res.setHeader('Access-Control-Allow-Origin', origem)
     res.setHeader('Vary', 'Origin')
     res.setHeader('Access-Control-Allow-Methods', metodos)
-    res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization')
+    res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization, X-Voto-Passe')
   }
   res.setHeader('Cache-Control', 'no-store')
   if (req.method === 'OPTIONS') {

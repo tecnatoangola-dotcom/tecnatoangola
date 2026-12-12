@@ -7,6 +7,7 @@ import express from 'express'
 import ExcelJS from 'exceljs'
 import { createClient } from '@supabase/supabase-js'
 import { decidirCandidatura, ipDe, registarRotasOperacao } from './operacao.js'
+import { registarRotasVotacao } from './votacao.js'
 
 // __dirname seguro em serverless (Netlify converte o bundle para CJS e
 // `import.meta.url` pode vir undefined → fileURLToPath rebentava com 502).
@@ -184,9 +185,10 @@ function asyncRoute(handler) {
   return (req, res) => {
     Promise.resolve(handler(req, res)).catch((error) => {
       console.error('[TECNATO-ADMIN]', error)
-      if (!res.headersSent) {
-        res.status(500).json({ error: IS_PRODUCTION ? 'Erro interno. Tenta novamente.' : error.message || 'Erro interno.' })
-      }
+      if (res.headersSent) return
+      // Erros de validação nossos (error.status 4xx) mostram a mensagem; o resto fica genérico.
+      if (error?.status >= 400 && error.status < 500) return res.status(error.status).json({ error: error.message })
+      res.status(500).json({ error: IS_PRODUCTION ? 'Erro interno. Tenta novamente.' : error.message || 'Erro interno.' })
     })
   }
 }
@@ -454,6 +456,9 @@ async function deleteUserData(userId) {
 
 // ── Operação: auditoria, notificações, mensagens, rascunhos, perfil ──
 const registos = registarRotasOperacao(app, { sb, requireAdmin, requireService, asyncRoute, listAllUsers, BUCKET_PERFIS })
+
+// ── Votação: aba Voto (montra dos projectos aprovados) ──
+registarRotasVotacao(app, { sb, requireAdmin, requireService, asyncRoute, registos, ipDe, SUPABASE_URL, BUCKET })
 
 function auditarAdmin(req, accao, alvo_tipo, alvo_id, detalhes = {}) {
   return registos.auditar({

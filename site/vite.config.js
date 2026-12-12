@@ -54,10 +54,10 @@ function conteudoDev() {
 // dentro do Vite, com um pequeno adaptador req/res ao estilo da Vercel.
 function funcoesDev() {
   const env = loadEnv('development', process.cwd(), '')
-  for (const chave of ['SUPABASE_URL', 'SUPABASE_SERVICE_KEY', 'NVIDIA_API_KEY', 'NVIDIA_MODEL', 'TECNOCRATA_MODEL', 'VITE_SUPABASE_URL']) {
+  for (const chave of ['SUPABASE_URL', 'SUPABASE_SERVICE_KEY', 'NVIDIA_API_KEY', 'NVIDIA_MODEL', 'TECNOCRATA_MODEL', 'VITE_SUPABASE_URL', 'RESEND_API_KEY', 'VOTO_EMAIL_FROM', 'WHATSAPP_TOKEN', 'WHATSAPP_PHONE_ID']) {
     if (env[chave] && !process.env[chave]) process.env[chave] = env[chave]
   }
-  const rotas = { '/api/conta': './api/conta.mjs', '/api/tecnocrata': './api/tecnocrata.mjs' }
+  const rotas = { '/api/conta': './api/conta.mjs', '/api/tecnocrata': './api/tecnocrata.mjs', '/api/votos': './api/votos.mjs' }
   return {
     name: 'tec-funcoes-dev',
     configureServer(server) {

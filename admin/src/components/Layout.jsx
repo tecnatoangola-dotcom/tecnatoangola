@@ -2,7 +2,7 @@ import { Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import {
   BarChart3, Bell, Bot, CheckCheck, Globe, History, Inbox, LayoutDashboard, LogOut, Menu, MessagesSquare,
-  Moon, Sun, Users, X,
+  Moon, Sun, Users, Vote, X,
 } from 'lucide-react'
 import { api, clearSession, getAdmin } from '../api.js'
 import { useTema } from '../lib/tema.js'
@@ -15,6 +15,7 @@ const GRUPOS = [
     links: [
       { to: '/', label: 'Visão geral', Icon: LayoutDashboard },
       { to: '/candidaturas', label: 'Candidaturas', Icon: Inbox, contador: 'novas' },
+      { to: '/voto', label: 'Voto', Icon: Vote },
       { to: '/tecnocrata', label: 'Tecnocrata', Icon: Bot, contador: 'rascunhos', tomContador: 'neutro' },
       { to: '/mensagens', label: 'Mensagens', Icon: MessagesSquare, contador: 'mensagens' },
       { to: '/utilizadores', label: 'Utilizadores', Icon: Users },

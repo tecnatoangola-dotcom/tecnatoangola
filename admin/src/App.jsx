@@ -7,6 +7,7 @@ import Login from './pages/Login.jsx'
 
 // Cada página do painel é descarregada só quando é aberta.
 const Candidaturas = lazy(() => import('./pages/Candidaturas.jsx'))
+const Voto = lazy(() => import('./pages/Voto.jsx'))
 const Dashboard = lazy(() => import('./pages/Dashboard.jsx'))
 const Relatorios = lazy(() => import('./pages/Relatorios.jsx'))
 const Site = lazy(() => import('./pages/Site.jsx'))
@@ -51,6 +52,7 @@ export default function App() {
         >
           <Route path="/" element={<Dashboard />} />
           <Route path="/candidaturas" element={<Candidaturas />} />
+          <Route path="/voto" element={<Voto />} />
           <Route path="/utilizadores" element={<Usuarios />} />
           <Route path="/relatorios" element={<Relatorios />} />
           <Route path="/site" element={<Site />} />
