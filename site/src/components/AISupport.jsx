@@ -20,8 +20,9 @@ const T = {
     expandirChat: 'Expandir chat',
     minimizarChat: 'Minimizar chat',
     fecharChat: 'Fechar chat',
-    vindasInicio: 'Olá! Sou o ',
-    vindasFim: ', o assistente do TECNATO. Como posso ajudar-te hoje?',
+    vindasInicio: 'Olá! Sou a ',
+    vindasFim: ', a assistente do TECNATO. Como posso ajudar-te hoje?',
+    candidatarCom: 'Candidatar-me com a Tecnocrata',
     sugestoes: [
       'Como faço uma candidatura?',
       'Quais são as áreas disponíveis?',
@@ -52,6 +53,7 @@ const T = {
     fecharChat: 'Close chat',
     vindasInicio: "Hi! I'm ",
     vindasFim: ", TECNATO's assistant. How can I help you today?",
+    candidatarCom: 'Apply with Tecnocrata',
     sugestoes: [
       'How do I apply?',
       'Which fields are available?',
@@ -75,7 +77,7 @@ const LOGO_TECNATO_URL = otimizarImagem('https://res.cloudinary.com/cqdjtwze/ima
 // Avatar oficial do Tecnato — usado no header e nas respostas da AI
 function AvatarTecnato({ className = 'h-8 w-8' }) {
   return (
-    <div className={`flex-shrink-0 ${className} rounded-full bg-white border border-line flex items-center justify-center overflow-hidden`}>
+    <div className={`flex-shrink-0 ${className} rounded-full bg-surface border border-line flex items-center justify-center overflow-hidden`}>
       <img src={LOGO_TECNATO_URL} alt="Tecnato" className="h-[68%] w-[68%] object-contain" />
     </div>
   )
@@ -233,10 +235,10 @@ function Message({ message, images, onImageClick }) {
   if (message.role === 'user') {
     return (
       <div className="flex justify-end items-end gap-2 animate-fade-in">
-        <div className="max-w-[85%] px-4 py-2.5 rounded-3xl bg-ink/10 text-ink text-[15px] leading-relaxed whitespace-pre-wrap">
+        <div className="max-w-[85%] px-4 py-2.5 rounded-3xl bg-night/10 text-ink text-[15px] leading-relaxed whitespace-pre-wrap">
           {content}
         </div>
-        <div className="flex-shrink-0 h-7 w-7 rounded-full bg-ink/10 text-ink/60 flex items-center justify-center" aria-label={c.tu}>
+        <div className="flex-shrink-0 h-7 w-7 rounded-full bg-night/10 text-ink/60 flex items-center justify-center" aria-label={c.tu}>
           <UserIcon />
         </div>
       </div>
@@ -296,7 +298,7 @@ function Message({ message, images, onImageClick }) {
                   // Navegação SPA via data attribute
                   window.dispatchEvent(new CustomEvent('ai-navigate', { detail: link.url }))
                 }}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-mono tracking-[0.05em] uppercase bg-brand/10 text-brand border border-brand/20 rounded-lg hover:bg-brand hover:text-ink transition-colors"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-mono tracking-[0.05em] uppercase bg-brand/10 text-brand border border-brand/20 rounded-lg hover:bg-brand hover:text-night transition-colors"
               >
                 <LinkIcon />
                 {link.label}
@@ -403,7 +405,8 @@ export default function AISupport() {
     { path: '/registar', label: 'Registar', description: 'Criação de conta nova' },
     { path: '/politica-de-privacidade', label: 'Política de privacidade', description: 'Termos de privacidade e proteção de dados' },
     { path: '/candidatura', label: 'Candidatura', description: 'Formulário de submissão de projectos (equipa, projecto, município, área, vídeo, foto)' },
-    { path: '/perfil', label: 'Perfil do utilizador', description: 'Gestão de candidaturas, dados pessoais' },
+    { path: '/perfil', label: 'Perfil do utilizador', description: 'Candidaturas com histórico, mensagens directas com a equipa, notificações, dados de contacto e perfil público' },
+    { path: '/tecnocrata', label: 'Candidatar com a Tecnocrata', description: 'Agente que ajuda a preencher e submeter a candidatura a conversar (com conta). Não dá ideias: organiza o que o utilizador disser. As candidaturas levam o selo Tecnocrata' },
     { path: '/faq', label: 'FAQ', description: 'Perguntas frequentes sobre candidatura, elegibilidade, áreas, prémios' },
   ]
 
@@ -462,6 +465,7 @@ REGRAS:
 5. Se o utilizador pedir "link da candidatura", envia [LINK:/candidatura|Formulário de candidatura]
 6. Mantém respostas concisas mas completas
 7. Se não souberes, diz que vais encaminhar para a equipa humana
+9. Se o utilizador quiser ajuda para se candidatar, sugere [LINK:/tecnocrata|Candidatar com a Tecnocrata]. Nunca inventes ideias de projecto pelo utilizador
 8. Formata a resposta em markdown simples: **negrito** para termos importantes, listas com "- " para enumerar opções, parágrafos curtos separados por linha em branco. Nunca uses cabeçalhos (#) nem tabelas
 
 PÁGINA ATUAL DO UTILIZADOR: ${location.pathname}${location.hash}
@@ -689,7 +693,7 @@ HORA: ${new Date().toLocaleString('pt-PT')}`
         <div className={`fixed bottom-24 left-4 right-4 z-50 sm:bottom-6 sm:left-auto sm:right-6 sm:w-full sm:max-w-md lg:max-w-lg transition-all duration-300 ${isMinimized ? 'h-14' : 'h-[500px] sm:h-[600px]'} animate-slide-up`}>
           <div
             ref={chatRef}
-            className={`h-full flex flex-col rounded-2xl bg-white shadow-2xl border border-line overflow-hidden ${isMinimized ? 'rounded-full' : 'rounded-2xl'}`}
+            className={`h-full flex flex-col rounded-2xl bg-surface shadow-2xl border border-line overflow-hidden ${isMinimized ? 'rounded-full' : 'rounded-2xl'}`}
           >
             {/* Header */}
             <div className="flex items-center justify-between px-4 py-3 text-white border-b border-white/10" style={{ backgroundColor: '#0d1b3a' }}>
@@ -730,13 +734,21 @@ HORA: ${new Date().toLocaleString('pt-PT')}`
                       <div className="text-[15px] leading-7 text-ink/90">
                         {c.vindasInicio}<strong>Tecnocrata</strong>{c.vindasFim}
                       </div>
+                      <button
+                        type="button"
+                        onClick={() => { navigate('/tecnocrata'); setIsOpen(false) }}
+                        className="mt-3 flex w-full items-center justify-between gap-2 bg-brand px-3 py-2.5 text-left text-xs font-semibold text-night hover:bg-brand/85"
+                      >
+                        {c.candidatarCom}
+                        <span aria-hidden="true">→</span>
+                      </button>
                       <div className="mt-3 flex flex-wrap gap-2">
                         {c.sugestoes.map((sug, i) => (
                           <button
                             key={i}
                             type="button"
                             onClick={() => sendMessage(sug)}
-                            className="px-3 py-1.5 text-xs font-mono tracking-[0.05em] uppercase bg-brand/10 text-brand border border-brand/20 rounded-lg hover:bg-brand hover:text-ink transition-colors"
+                            className="px-3 py-1.5 text-xs font-mono tracking-[0.05em] uppercase bg-brand/10 text-brand border border-brand/20 rounded-lg hover:bg-brand hover:text-night transition-colors"
                           >
                             {sug}
                           </button>
@@ -775,7 +787,7 @@ HORA: ${new Date().toLocaleString('pt-PT')}`
 
             {/* Input Area */}
             {!isMinimized && (
-              <div className="border-t border-line bg-white p-3">
+              <div className="border-t border-line bg-surface p-3">
                 <div className="flex gap-2">
                   <button
                     type="button"
@@ -796,7 +808,7 @@ HORA: ${new Date().toLocaleString('pt-PT')}`
                     onChange={(e) => setInputValue(e.target.value)}
                     onKeyDown={handleKeyDown}
                     placeholder={aiConfig.ativo ? c.placeholder : c.indisponivel}
-                    className="flex-1 min-h-11 px-4 py-2.5 text-sm border border-line bg-white rounded-xl focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/20"
+                    className="flex-1 min-h-11 px-4 py-2.5 text-sm border border-line bg-surface rounded-xl focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/20"
                     disabled={isLoading || !aiConfig.ativo}
                     aria-label={c.mensagemPara}
                   />
@@ -804,7 +816,7 @@ HORA: ${new Date().toLocaleString('pt-PT')}`
                     type="button"
                     onClick={() => sendMessage()}
                     disabled={!inputValue.trim() || isLoading || !aiConfig.ativo}
-                    className="flex-shrink-0 min-h-11 px-4 bg-ink text-white rounded-xl font-mono text-[10px] tracking-[0.1em] uppercase hover:bg-brand hover:text-ink disabled:opacity-50 disabled:cursor-not-allowed transition-colors focus:outline-none focus:ring-2 focus:ring-brand"
+                    className="flex-shrink-0 min-h-11 px-4 bg-night text-white rounded-xl font-mono text-[10px] tracking-[0.1em] uppercase hover:bg-brand hover:text-night disabled:opacity-50 disabled:cursor-not-allowed transition-colors focus:outline-none focus:ring-2 focus:ring-brand"
                     aria-label={c.enviarMensagem}
                   >
                     {isLoading ? <LoadingIcon /> : <SendIcon />}

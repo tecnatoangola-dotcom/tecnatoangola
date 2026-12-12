@@ -85,13 +85,13 @@ export default function Areas() {
     <Section id="areas" icone="areas" label={c.label} title={c.title} intro={c.intro}>
       <div className="mt-12 grid border border-line md:grid-cols-2 lg:grid-cols-3">
         {c.areas.map(([title, text], index) => (
-          <article key={title} className="group border-r border-b border-line p-6 transition-colors hover:bg-brand sm:p-7 lg:[&:nth-child(3n)]:border-r-0 lg:[&:nth-child(n+4)]:border-b-0">
+          <article key={title} className="group border-r border-b border-line p-6 transition-colors hover:bg-brand sm:p-7 lg:[&:nth-child(3n)]:border-r-0 lg:[&:nth-child(n+4)]:border-b-0 hover:text-night">
             <Icone nome={ICONES_AREAS[index]} className="h-4 w-4 shrink-0 text-brand-deep" />
             <h3 className="mt-4 text-lg leading-snug font-semibold">{title}</h3>
             <p className="mt-2.5 text-sm leading-relaxed text-ink/65">{text}</p>
           </article>
         ))}
-        <article className="bg-brand p-6 sm:p-7">
+        <article className="bg-brand p-6 sm:p-7 text-night">
           <Icone nome="estrela" className="h-4 w-4 text-ink/50" />
           <h3 className="mt-4 text-lg leading-snug font-semibold">{c.outras}</h3>
           <p className="mt-2.5 text-sm leading-relaxed text-ink/75">{c.outrasTexto}</p>

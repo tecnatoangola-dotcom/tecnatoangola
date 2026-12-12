@@ -29,8 +29,8 @@ export default function SeletorIdioma({ tom = 'claro', className = '' }) {
               indice > 0 ? (escuro ? 'border-l border-white/25' : 'border-l border-line') : '',
               ativo
                 ? escuro
-                  ? 'bg-brand text-ink'
-                  : 'bg-ink text-white'
+                  ? 'bg-brand text-night'
+                  : 'bg-night text-white'
                 : escuro
                   ? 'text-white/70 hover:text-white'
                   : 'text-ink/60 hover:text-ink',

@@ -95,7 +95,7 @@ export default function Candidatura() {
           <p className="mt-4 text-2xl leading-[1.05] font-medium tracking-[-0.04em]">{c.asideTexto}</p>
           <Link
             to="/candidatura"
-            className="mt-7 inline-flex min-h-13 w-full items-center justify-center gap-2 bg-ink px-6 py-4 font-mono text-[11px] font-medium tracking-[0.1em] uppercase text-white transition-colors hover:bg-brand hover:text-ink"
+            className="mt-7 inline-flex min-h-13 w-full items-center justify-center gap-2 bg-ink px-6 py-4 font-mono text-[11px] font-medium tracking-[0.1em] uppercase text-paper transition-colors hover:bg-brand hover:text-night"
           >
             {c.cta}
             <span aria-hidden="true">→</span>

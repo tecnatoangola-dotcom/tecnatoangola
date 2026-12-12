@@ -1,6 +1,7 @@
 import { lazy, Suspense, useEffect, useState } from 'react'
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
 import Layout from './components/Layout.jsx'
+import { ToastProvider } from './components/ui.jsx'
 import { api, clearSession, setSession } from './api.js'
 import Login from './pages/Login.jsx'
 
@@ -10,6 +11,9 @@ const Dashboard = lazy(() => import('./pages/Dashboard.jsx'))
 const Relatorios = lazy(() => import('./pages/Relatorios.jsx'))
 const Site = lazy(() => import('./pages/Site.jsx'))
 const Usuarios = lazy(() => import('./pages/Usuarios.jsx'))
+const Mensagens = lazy(() => import('./pages/Mensagens.jsx'))
+const Tecnocrata = lazy(() => import('./pages/Tecnocrata.jsx'))
+const Auditoria = lazy(() => import('./pages/Auditoria.jsx'))
 
 function Protected({ children }) {
   const [state, setState] = useState('loading')
@@ -33,8 +37,9 @@ function Protected({ children }) {
 
 export default function App() {
   return (
+    <ToastProvider>
     <BrowserRouter>
-      <Suspense fallback={<div className="min-h-screen bg-ink" aria-busy="true" />}>
+      <Suspense fallback={<div className="min-h-screen bg-paper" aria-busy="true" />}>
       <Routes>
         <Route path="/login" element={<Login />} />
         <Route
@@ -49,10 +54,14 @@ export default function App() {
           <Route path="/utilizadores" element={<Usuarios />} />
           <Route path="/relatorios" element={<Relatorios />} />
           <Route path="/site" element={<Site />} />
+          <Route path="/mensagens" element={<Mensagens />} />
+          <Route path="/tecnocrata" element={<Tecnocrata />} />
+          <Route path="/auditoria" element={<Auditoria />} />
         </Route>
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
       </Suspense>
     </BrowserRouter>
+    </ToastProvider>
   )
 }

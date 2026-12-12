@@ -32,9 +32,9 @@ export default function Login() {
   }
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-ink px-5">
+    <div className="flex min-h-screen items-center justify-center bg-night px-5">
       <div className="w-full max-w-sm">
-        <div className="flex justify-center rounded-2xl bg-white px-5 py-4">
+        <div className="flex justify-center rounded-2xl bg-surface px-5 py-4">
           <img src="/logo.png" alt="TECNATO" className="h-16 w-auto" />
         </div>
 
@@ -84,7 +84,7 @@ export default function Login() {
           <button
             type="submit"
             disabled={busy}
-            className="flex min-h-12 w-full items-center justify-center rounded-full bg-brand px-6 py-3.5 text-sm font-bold text-ink transition-colors hover:bg-brand-deep disabled:opacity-50"
+            className="flex min-h-12 w-full items-center justify-center rounded-full bg-brand px-6 py-3.5 text-sm font-bold text-night transition-colors hover:bg-brand-deep disabled:opacity-50"
           >
             {busy ? 'A entrar…' : 'Entrar'}
           </button>

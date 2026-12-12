@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect } from 'react'
-import { BrowserRouter, Route, Routes } from 'react-router-dom'
+import { BrowserRouter, Route, Routes, useLocation } from 'react-router-dom'
 import { SitePopup } from './components/FloatingYouTubeButton.jsx'
 import AISupport from './components/AISupport.jsx'
 import Footer from './components/Footer.jsx'
@@ -23,6 +23,8 @@ const FaqPage = lazy(() => import('./pages/FaqPage.jsx'))
 const NotFound = lazy(() => import('./pages/NotFound.jsx'))
 const ParticiparPage = lazy(() => import('./pages/ParticiparPage.jsx'))
 const Perfil = lazy(() => import('./pages/Perfil.jsx'))
+const PerfilPublicoPage = lazy(() => import('./pages/PerfilPublicoPage.jsx'))
+const TecnocrataPage = lazy(() => import('./pages/TecnocrataPage.jsx'))
 const PoliticaPrivacidade = lazy(() => import('./pages/PoliticaPrivacidade.jsx'))
 const ProjectoPage = lazy(() => import('./pages/ProjectoPage.jsx'))
 const QuemSomos = lazy(() => import('./pages/QuemSomos.jsx'))
@@ -39,6 +41,19 @@ function Analytics() {
   }, [])
 
   return null
+}
+
+// Na página da Tecnocrata o chat ocupa o ecrã: escondemos a barra móvel e o
+// botão flutuante para não taparem a caixa de mensagens.
+function Flutuantes() {
+  const { pathname } = useLocation()
+  if (pathname === '/tecnocrata') return null
+  return (
+    <>
+      <MobileCtaBar />
+      <AISupport />
+    </>
+  )
 }
 
 export default function App() {
@@ -66,6 +81,8 @@ export default function App() {
                 <Route path="/entrar" element={<Entrar />} />
                 <Route path="/registar" element={<Registar />} />
                 <Route path="/perfil" element={<Perfil />} />
+                <Route path="/tecnocrata" element={<TecnocrataPage />} />
+                <Route path="/p/:id" element={<PerfilPublicoPage />} />
                 <Route path="/recuperar" element={<Recuperar />} />
                 <Route path="/redefinir" element={<Redefinir />} />
                 <Route path="/confirmacao" element={<Confirmacao />} />
@@ -74,9 +91,8 @@ export default function App() {
               </Suspense>
             </main>
             <Footer />
-            <MobileCtaBar />
             <SitePopup />
-            <AISupport />
+            <Flutuantes />
           </div>
         </BrowserRouter>
         </ConteudoProvider>

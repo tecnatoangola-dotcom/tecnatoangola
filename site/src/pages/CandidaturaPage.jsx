@@ -12,6 +12,8 @@ import {
   uploadFile,
 } from '../lib/candidaturas.js'
 import { isSupabaseConfigured } from '../lib/supabase.js'
+import { conta } from '../lib/conta.js'
+import { comprimirVideo, podeComprimir } from '../lib/video.js'
 import { fonteVideo, useConteudo } from '../lib/conteudo.js'
 import { useSeo } from '../lib/seo.jsx'
 import { track } from '../lib/track.js'
@@ -99,6 +101,10 @@ const T = {
     rodape1: 'Ao enviar, fica associada à tua conta para acompanhares o estado no ',
     rodapeLink: 'perfil',
     rodape2: '. O envio não significa selecção automática.',
+    aComprimir: (p) => `O vídeo passa do limite — a comprimir automaticamente… ${p}%`,
+    tecnocrataTitulo: 'Preferes ajuda para preencher?',
+    tecnocrataTexto: 'A Tecnocrata conversa contigo, organiza os dados e submete a candidatura com o selo Tecnocrata. A ideia continua a ser tua.',
+    tecnocrataBotao: 'Candidatar com a Tecnocrata',
     // Só para apresentação: o valor guardado em cada opção continua em português.
     areas: [
       'Gestão e Administração',
@@ -191,6 +197,10 @@ const T = {
     rodape1: 'When you submit, it is linked to your account so you can follow its status in your ',
     rodapeLink: 'profile',
     rodape2: '. Submitting does not mean automatic selection.',
+    aComprimir: (p) => `The video is over the limit — compressing automatically… ${p}%`,
+    tecnocrataTitulo: 'Would you like help filling it in?',
+    tecnocrataTexto: 'Tecnocrata chats with you, organises the data and submits the application with the Tecnocrata seal. The idea is still yours.',
+    tecnocrataBotao: 'Apply with Tecnocrata',
     areas: [
       'Management and Administration',
       'Science and Research',
@@ -244,7 +254,7 @@ const EMPTY_FORM = {
 }
 
 const FIELD_CLASS =
-  'w-full rounded-xl border border-line bg-white px-4 py-3.5 text-base text-ink placeholder:text-ink/35 focus:border-ink focus:outline-none'
+  'w-full rounded-xl border border-line bg-surface px-4 py-3.5 text-base text-ink placeholder:text-ink/35 focus:border-ink focus:outline-none'
 
 const LABEL_CLASS = 'mb-1.5 block text-sm font-semibold text-ink/80'
 
@@ -311,9 +321,10 @@ export default function CandidaturaPage() {
   const fileInputRef = useRef(null)
   const photoInputRef = useRef(null)
 
-  const busy = phase === 'validating' || phase === 'uploading' || phase === 'saving'
+  const busy = phase === 'compressing' || phase === 'validating' || phase === 'uploading' || phase === 'saving'
 
   const phaseLabel = useMemo(() => {
+    if (phase === 'compressing') return c.aComprimir(progress)
     if (phase === 'validating') return c.aValidar
     if (phase === 'uploading')
       return uploadTarget === 'foto' ? c.aEnviarFoto(progress) : c.aEnviarVideo(progress)
@@ -326,7 +337,8 @@ export default function CandidaturaPage() {
     setErrors((current) => ({ ...current, [name]: undefined }))
   }
 
-  async function handleFile(file) {
+  async function handleFile(ficheiro) {
+    let file = ficheiro
     setSubmitError('')
     setErrors((current) => ({ ...current, video: undefined }))
 
@@ -334,6 +346,20 @@ export default function CandidaturaPage() {
       setVideo(null)
       setVideoDuration(null)
       return
+    }
+
+    if (file.size > MAX_SIZE_MB * 1024 * 1024 && podeComprimir()) {
+      // Compressão automática antes de validar (volta a codificar com bitrate menor)
+      try {
+        setPhase('compressing')
+        setProgress(0)
+        file = await comprimirVideo(file, { onProgresso: setProgress })
+      } catch (error) {
+        setErrors((current) => ({ ...current, video: error.message }))
+      } finally {
+        setPhase('idle')
+        setProgress(0)
+      }
     }
 
     if (file.size > MAX_SIZE_MB * 1024 * 1024) {
@@ -463,6 +489,8 @@ export default function CandidaturaPage() {
         userId: user?.id,
       })
 
+      // Histórico + aviso ao admin (melhor esforço — não bloqueia o sucesso)
+      conta.candidaturaRegistada(ref).catch(() => {})
       setReference(ref)
       setPhase('done')
       track('candidatura_plataforma', form.municipio)
@@ -508,7 +536,7 @@ export default function CandidaturaPage() {
       <section className="mx-auto max-w-2xl px-5 py-14 sm:px-8 sm:py-24">
         <div
           role="status"
-          className="rounded-2xl border border-green-300 bg-green-50 p-6 text-center sm:p-8"
+          className="rounded-2xl border border-green-300 bg-green-500/10 p-6 text-center sm:p-8"
         >
           <p className="flex items-center justify-center gap-2 text-lg font-semibold text-green-900">
             <span aria-hidden="true">✓</span> {c.sucessoTitulo}
@@ -516,7 +544,7 @@ export default function CandidaturaPage() {
           <p className="mt-2 text-sm leading-relaxed text-green-900/80">{c.sucessoTexto}</p>
         </div>
 
-        <div className="mt-6 rounded-2xl border border-line bg-white p-6 text-center">
+        <div className="mt-6 rounded-2xl border border-line bg-surface p-6 text-center">
           <p className="text-xs tracking-widest text-ink/50 uppercase">{c.referencia}</p>
           <p className="mt-2 font-display text-3xl font-bold tracking-widest">{reference}</p>
           <p className="mt-2 text-sm text-ink/60">{c.estadoActual}</p>
@@ -533,7 +561,7 @@ export default function CandidaturaPage() {
           {user && (
             <Link
               to="/perfil"
-              className="flex min-h-12 items-center justify-center rounded-full bg-ink px-6 py-3.5 text-sm font-semibold text-white"
+              className="flex min-h-12 items-center justify-center rounded-full bg-ink px-6 py-3.5 text-sm font-semibold text-paper"
             >
               {c.verCandidaturaPerfil}
             </Link>
@@ -541,7 +569,7 @@ export default function CandidaturaPage() {
           <Link
             to="/"
             className={`flex min-h-12 items-center justify-center rounded-full px-6 py-3.5 text-sm font-semibold ${
-              user ? 'border border-ink/25' : 'bg-ink text-white'
+              user ? 'border border-ink/25' : 'bg-ink text-paper'
             }`}
           >
             {c.voltarInicio}
@@ -602,13 +630,13 @@ export default function CandidaturaPage() {
                     className="aspect-video w-full object-cover"
                   />
                 )}
-                <p className="absolute top-4 left-4 bg-brand px-3 py-2 font-mono text-[10px] tracking-[0.14em] uppercase">
+                <p className="absolute top-4 left-4 bg-brand px-3 py-2 font-mono text-[10px] tracking-[0.14em] uppercase text-night">
                   {c.etiquetaVideo}
                 </p>
                 <button
                   type="button"
                   onClick={alternarSom}
-                  className="absolute top-4 right-4 bg-ink/85 px-3 py-2 font-mono text-[10px] tracking-[0.14em] text-white uppercase backdrop-blur-sm transition-colors hover:bg-brand hover:text-ink"
+                  className="absolute top-4 right-4 bg-night/85 px-3 py-2 font-mono text-[10px] tracking-[0.14em] text-white uppercase backdrop-blur-sm transition-colors hover:bg-brand hover:text-night"
                 >
                   {somLigado ? c.silenciar : c.ligarSom}
                 </button>
@@ -621,10 +649,23 @@ export default function CandidaturaPage() {
         </div>
 
         <div className="lg:col-start-2 lg:row-span-2 lg:row-start-1">
+      <Link
+        to="/tecnocrata"
+        className="group mb-5 flex items-center gap-4 border border-brand bg-brand/10 p-4 transition-colors hover:bg-brand/20"
+      >
+        <span className="redondo flex h-10 w-10 shrink-0 items-center justify-center bg-brand text-night" aria-hidden="true">
+          <svg viewBox="0 0 24 24" className="h-5 w-5" fill="currentColor"><path d="M12 2l2.2 6.1L20 6l-3.4 5.3L22 14l-6.1.9L15 22l-3-5.6L9 22l-.9-7.1L2 14l5.4-2.7L4 6l5.8 2.1z" /></svg>
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="block text-sm font-semibold">{c.tecnocrataTitulo}</span>
+          <span className="mt-0.5 block text-xs leading-relaxed text-ink/65">{c.tecnocrataTexto}</span>
+        </span>
+        <span className="hidden shrink-0 font-mono text-[10px] tracking-[0.1em] uppercase sm:block">{c.tecnocrataBotao} →</span>
+      </Link>
       {submitError && (
         <div
           role="alert"
-          className="mb-6 rounded-xl border border-red-300 bg-red-50 px-4 py-3.5 text-sm text-red-800"
+          className="mb-6 rounded-xl border border-red-300 bg-red-500/10 px-4 py-3.5 text-sm text-red-700 dark:text-red-300"
         >
           {submitError}
         </div>
@@ -633,7 +674,7 @@ export default function CandidaturaPage() {
         <form
           onSubmit={handleSubmit}
           noValidate
-          className="rounded-2xl border border-line bg-white p-5 sm:p-7"
+          className="rounded-2xl border border-line bg-surface p-5 sm:p-7"
         >
           <div className="grid gap-5 sm:grid-cols-2">
             <div className="sm:col-span-1">
@@ -866,7 +907,7 @@ export default function CandidaturaPage() {
             <div className="mt-6">
               <div className="h-2 overflow-hidden rounded-full bg-line">
                 <div
-                  className="h-full rounded-full bg-brand transition-[width] duration-300"
+                  className="h-full rounded-full bg-brand transition-[width] duration-300 text-night"
                   style={{ width: `${phase === 'validating' ? 8 : progress}%` }}
                 />
               </div>
@@ -877,7 +918,7 @@ export default function CandidaturaPage() {
           <button
             type="submit"
             disabled={busy || !isSupabaseConfigured}
-            className="mt-6 flex min-h-12 w-full items-center justify-center rounded-full bg-ink px-6 py-4 text-sm font-semibold text-white transition-transform hover:-translate-y-0.5 disabled:cursor-not-allowed disabled:opacity-40"
+            className="mt-6 flex min-h-12 w-full items-center justify-center rounded-full bg-ink px-6 py-4 text-sm font-semibold text-paper transition-transform hover:-translate-y-0.5 disabled:cursor-not-allowed disabled:opacity-40"
           >
             {busy ? c.aEnviar : c.enviar}
           </button>

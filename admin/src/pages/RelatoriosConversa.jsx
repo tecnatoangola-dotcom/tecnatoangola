@@ -22,7 +22,7 @@ import { api } from '../api.js'
 import Markdown from '../components/Markdown.jsx'
 
 const LABEL = 'mb-1.5 block admin-label text-ink/50'
-const INPUT = 'w-full border border-line bg-white px-3 py-2.5 text-sm focus:border-ink focus:outline-none'
+const INPUT = 'w-full border border-line bg-surface px-3 py-2.5 text-sm focus:border-ink focus:outline-none'
 
 const CLASSIFICACOES = {
   pendente: { label: 'Pendente', cor: 'bg-ink/10 text-ink/70' },
@@ -64,7 +64,7 @@ function Modal({ aberto, onFechar, titulo, subtitulo, largura = 'max-w-3xl', chi
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-label={titulo}>
       <div className="absolute inset-0 bg-black/55" onClick={onFechar} aria-hidden="true" />
-      <div className={`relative flex max-h-[88vh] w-full ${largura} flex-col rounded-2xl border border-line bg-white shadow-2xl animate-fade-in`}>
+      <div className={`relative flex max-h-[88vh] w-full ${largura} flex-col rounded-2xl border border-line bg-surface shadow-2xl animate-fade-in`}>
         <div className="flex items-center justify-between border-b border-line px-5 py-4">
           <div>
             <p className="text-sm font-semibold tracking-[-0.02em]">{titulo}</p>
@@ -134,7 +134,7 @@ function ModalHistorico({ aberto, onFechar, filtros, setFiltros }) {
       subtitulo={aberta ? `${aberta.conversa.pagina || '—'} · ${new Date(aberta.conversa.criado_em).toLocaleString('pt-PT')}` : `${lista.length} conversa(s) — clica para abrir`}
       largura="max-w-3xl"
     >
-      {erro && <p className="mb-3 border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">{erro}</p>}
+      {erro && <p className="mb-3 border border-red-200 bg-red-500/10 px-3 py-2 text-sm text-red-700">{erro}</p>}
 
       {!aberta ? (
         <>
@@ -226,7 +226,7 @@ function ModalHistorico({ aberto, onFechar, filtros, setFiltros }) {
           <button
             type="button"
             onClick={() => setAberta(null)}
-            className="mb-4 inline-flex min-h-9 items-center gap-1.5 border border-line bg-white px-4 font-mono text-[10px] tracking-[0.1em] uppercase hover:border-ink"
+            className="mb-4 inline-flex min-h-9 items-center gap-1.5 border border-line bg-surface px-4 font-mono text-[10px] tracking-[0.1em] uppercase hover:border-ink"
           >
             ← Voltar à lista
           </button>
@@ -255,8 +255,8 @@ function ModalHistorico({ aberto, onFechar, filtros, setFiltros }) {
                   msg.papel === 'user'
                     ? 'bg-ink/10'
                     : msg.papel === 'erro'
-                      ? 'border border-red-200 bg-red-50 text-red-700'
-                      : 'border border-line bg-white'
+                      ? 'border border-red-200 bg-red-500/10 text-red-700'
+                      : 'border border-line bg-surface'
                 }`}>
                   <span className="mb-1 block font-mono text-[9px] tracking-[0.1em] uppercase text-ink/40">
                     {msg.papel === 'user' ? 'Utilizador' : msg.papel === 'erro' ? 'Erro de chat' : 'Tecnocrata'}
@@ -321,7 +321,7 @@ function ModalRelatorios({ aberto, onFechar, relatorios }) {
           <button
             type="button"
             onClick={() => setSeleccionado(null)}
-            className="mb-4 inline-flex min-h-9 items-center gap-1.5 border border-line bg-white px-4 font-mono text-[10px] tracking-[0.1em] uppercase hover:border-ink"
+            className="mb-4 inline-flex min-h-9 items-center gap-1.5 border border-line bg-surface px-4 font-mono text-[10px] tracking-[0.1em] uppercase hover:border-ink"
           >
             ← Voltar à lista
           </button>
@@ -353,7 +353,7 @@ function ModalRelatorios({ aberto, onFechar, relatorios }) {
 // Cartão de métrica do dashboard
 function KPI({ Icon, valor, label, destaque }) {
   return (
-    <div className={`border border-line bg-white p-4 ${destaque ? 'border-l-4 border-l-brand' : ''}`}>
+    <div className={`border border-line bg-surface p-4 ${destaque ? 'border-l-4 border-l-brand' : ''}`}>
       <div className="flex items-center justify-between">
         <p className="text-2xl font-bold tracking-[-0.04em]">{valor}</p>
         <Icon size={16} className="text-ink/30" strokeWidth={1.8} aria-hidden="true" />
@@ -368,7 +368,7 @@ function Grafico({ histograma }) {
   const entradas = Object.entries(histograma || {}).sort(([a], [b]) => a.localeCompare(b))
   const max = Math.max(1, ...entradas.map(([, v]) => v))
   return (
-    <div className="border border-line bg-white p-4">
+    <div className="border border-line bg-surface p-4">
       <p className="admin-label text-ink/50">Conversas por dia — últimos 30 dias</p>
       <div className="mt-3 flex h-28 items-end gap-[3px]">
         {entradas.map(([dia, v]) => (
@@ -439,21 +439,21 @@ export default function RelatoriosConversa() {
           <button
             type="button"
             onClick={() => setModalHistorico(true)}
-            className="inline-flex min-h-10 items-center gap-1.5 border border-line bg-white px-4 font-mono text-[10px] tracking-[0.1em] uppercase hover:border-ink"
+            className="inline-flex min-h-10 items-center gap-1.5 border border-line bg-surface px-4 font-mono text-[10px] tracking-[0.1em] uppercase hover:border-ink"
           >
             <History size={13} strokeWidth={1.8} /> Histórico de conversas
           </button>
           <button
             type="button"
             onClick={() => setModalRelatorios(true)}
-            className="inline-flex min-h-10 items-center gap-1.5 border border-line bg-white px-4 font-mono text-[10px] tracking-[0.1em] uppercase hover:border-ink"
+            className="inline-flex min-h-10 items-center gap-1.5 border border-line bg-surface px-4 font-mono text-[10px] tracking-[0.1em] uppercase hover:border-ink"
           >
             <BarChart3 size={13} strokeWidth={1.8} /> Relatórios gerados ({(dados.relatorios || []).length})
           </button>
           <button
             type="button"
             onClick={carregar}
-            className="inline-flex min-h-10 items-center gap-1.5 border border-line bg-white px-4 font-mono text-[10px] tracking-[0.1em] uppercase hover:border-ink"
+            className="inline-flex min-h-10 items-center gap-1.5 border border-line bg-surface px-4 font-mono text-[10px] tracking-[0.1em] uppercase hover:border-ink"
           >
             <RefreshCw size={13} strokeWidth={1.8} /> Actualizar
           </button>
@@ -461,7 +461,7 @@ export default function RelatoriosConversa() {
             type="button"
             onClick={analisar}
             disabled={busy === 'analise'}
-            className="inline-flex min-h-10 items-center gap-1.5 bg-ink px-5 font-mono text-[10px] tracking-[0.1em] text-white uppercase hover:bg-ink-soft disabled:opacity-50"
+            className="inline-flex min-h-10 items-center gap-1.5 bg-ink px-5 font-mono text-[10px] tracking-[0.1em] text-paper uppercase hover:bg-ink-soft disabled:opacity-50"
           >
             <Sparkles size={13} strokeWidth={1.8} />
             {busy === 'analise' ? 'A analisar…' : 'Analisar com AI'}
@@ -469,7 +469,7 @@ export default function RelatoriosConversa() {
         </div>
       </div>
 
-      {erro && <p className="border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">{erro}</p>}
+      {erro && <p className="border border-red-200 bg-red-500/10 px-3 py-2 text-sm text-red-700">{erro}</p>}
 
       {/* KPIs */}
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
@@ -486,7 +486,7 @@ export default function RelatoriosConversa() {
       <Grafico histograma={dados.histograma} />
 
       {/* Resumo dos últimos relatórios (pré-visualização) */}
-      <div className="border border-line bg-white">
+      <div className="border border-line bg-surface">
         <div className="flex items-center justify-between border-b border-line px-4 py-3">
           <p className="admin-label text-ink/50">Últimos relatórios da AI</p>
           <button

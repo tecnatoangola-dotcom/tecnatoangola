@@ -144,10 +144,10 @@ function previewVideo(url) {
   return { tipo: 'video', src: url }
 }
 
-const INPUT = 'w-full border border-line bg-white px-3 py-2.5 text-sm focus:border-ink focus:outline-none'
+const INPUT = 'w-full border border-line bg-surface px-3 py-2.5 text-sm focus:border-ink focus:outline-none'
 const LABEL = 'mb-1.5 block admin-label text-ink/50'
-const BTN = 'inline-flex min-h-10 items-center border border-line bg-white px-4 font-mono text-[10px] tracking-[0.1em] uppercase hover:border-ink'
-const BTN_PRIMARIO = 'inline-flex min-h-10 items-center bg-ink px-5 font-mono text-[10px] tracking-[0.1em] text-white uppercase hover:bg-ink-soft disabled:opacity-50'
+const BTN = 'inline-flex min-h-10 items-center border border-line bg-surface px-4 font-mono text-[10px] tracking-[0.1em] uppercase hover:border-ink'
+const BTN_PRIMARIO = 'inline-flex min-h-10 items-center bg-night px-5 font-mono text-[10px] tracking-[0.1em] text-white uppercase hover:bg-ink-soft disabled:opacity-50'
 
 function CampoURL({ label, value, onChange, placeholder }) {
   return (
@@ -257,7 +257,7 @@ export default function Site() {
     <div className="panel-rise space-y-5">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <p className="admin-label text-brand-deep">05 / site</p>
+          <p className="admin-label text-brand-deep">08 / site</p>
           <h1 className="mt-2 text-3xl font-bold tracking-[-0.05em] lg:text-4xl">Editor do site</h1>
           <p className="mt-1 text-sm text-ink/60">
             Edita textos, fotos e vídeos do site público sem tocar no código.
@@ -270,14 +270,14 @@ export default function Site() {
         )}
       </div>
 
-      <div className="flex flex-wrap border border-line bg-white">
+      <div className="flex flex-wrap border border-line bg-surface">
         {SECCOES.map((seccao) => (
           <button
             key={seccao.chave}
             type="button"
             onClick={() => { setAba(seccao.chave); setFeedback(''); setErro('') }}
             className={`inline-flex min-h-10 items-center gap-1.5 border-r border-line px-4 font-mono text-[10px] tracking-[0.1em] uppercase transition-colors last:border-r-0 ${
-              aba === seccao.chave ? 'bg-ink text-white' : 'hover:bg-paper'
+              aba === seccao.chave ? 'bg-night text-white' : 'hover:bg-paper'
             }`}
           >
             <seccao.Icon aria-hidden="true" size={13} strokeWidth={1.8} />
@@ -286,13 +286,13 @@ export default function Site() {
         ))}
       </div>
 
-      {erro && <div className="border border-red-300 bg-red-50 px-4 py-3 text-sm text-red-800">{erro}</div>}
-      {feedback && <div className="border border-green-300 bg-green-50 px-4 py-3 text-sm text-green-800">{feedback}</div>}
+      {erro && <div className="border border-red-300 bg-red-500/10 px-4 py-3 text-sm text-red-700 dark:text-red-300">{erro}</div>}
+      {feedback && <div className="border border-green-300 bg-green-500/10 px-4 py-3 text-sm text-green-700 dark:text-green-300">{feedback}</div>}
 
       {aba === 'relatorios' && <RelatoriosConversa />}
 
       {aba === 'hero' && (
-        <div className="grid gap-5 border border-line bg-white p-5 lg:grid-cols-2">
+        <div className="grid gap-5 border border-line bg-surface p-5 lg:grid-cols-2">
           <div>
             <p className={LABEL}>Foto de capa do hero</p>
             <img src={dados.hero.imagem} alt="" className="border border-line object-cover" style={{ maxHeight: 220 }} />
@@ -335,7 +335,7 @@ export default function Site() {
       )}
 
       {aba === 'galeria' && (
-        <div className="space-y-4 border border-line bg-white p-5">
+        <div className="space-y-4 border border-line bg-surface p-5">
           <Campo label="Etiqueta da secção" value={dados.galeria.etiqueta} onChange={(v) => setValor('galeria', { etiqueta: v })} />
           <ul className="space-y-3">
             {(dados.galeria.imagens || []).map((foto, index) => (
@@ -367,7 +367,7 @@ export default function Site() {
                     <button
                       type="button"
                       onClick={() => setValor('galeria', { imagens: dados.galeria.imagens.filter((_, i) => i !== index) })}
-                      className="inline-flex min-h-10 items-center border border-red-200 px-4 font-mono text-[10px] tracking-[0.1em] text-red-700 uppercase hover:bg-red-50"
+                      className="inline-flex min-h-10 items-center border border-red-200 px-4 font-mono text-[10px] tracking-[0.1em] text-red-700 uppercase hover:bg-red-500/10"
                     >
                       remover
                     </button>
@@ -407,7 +407,7 @@ export default function Site() {
       )}
 
       {aba === 'candidatura' && (
-        <div className="grid gap-5 border border-line bg-white p-5 lg:grid-cols-2">
+        <div className="grid gap-5 border border-line bg-surface p-5 lg:grid-cols-2">
           <div className="space-y-3">
             <Campo
               label="Link do vídeo (YouTube, Vimeo ou MP4)"
@@ -435,7 +435,7 @@ export default function Site() {
       )}
 
       {aba === 'quem_somos' && (
-        <div className="space-y-4 border border-line bg-white p-5">
+        <div className="space-y-4 border border-line bg-surface p-5">
           <Campo label="Título da secção Fundadores" value={dados.quem_somos.titulo} onChange={(v) => setValor('quem_somos', { titulo: v })} />
           <Campo label="Introdução" value={dados.quem_somos.intro} onChange={(v) => setValor('quem_somos', { intro: v })} textarea />
           <div className="border-t border-line pt-4">
@@ -474,7 +474,7 @@ export default function Site() {
                       <button
                         type="button"
                         onClick={() => setValor('quem_somos', { fundadores: dados.quem_somos.fundadores.filter((_, i) => i !== index) })}
-                        className="inline-flex min-h-10 items-center border border-red-200 px-4 font-mono text-[10px] tracking-[0.1em] text-red-700 uppercase hover:bg-red-50"
+                        className="inline-flex min-h-10 items-center border border-red-200 px-4 font-mono text-[10px] tracking-[0.1em] text-red-700 uppercase hover:bg-red-500/10"
                       >
                         remover fundador
                       </button>
@@ -525,7 +525,7 @@ export default function Site() {
       )}
 
       {aba === 'parceiros' && (
-        <div className="space-y-4 border border-line bg-white p-5">
+        <div className="space-y-4 border border-line bg-surface p-5">
           <div className="grid gap-4 sm:grid-cols-2">
             <Campo label="Título (parte normal)" value={dados.parceiros.titulo_normal} onChange={(v) => setValor('parceiros', { titulo_normal: v })} />
             <Campo label="Título (parte em serifa)" value={dados.parceiros.titulo_acento} onChange={(v) => setValor('parceiros', { titulo_acento: v })} />
@@ -559,7 +559,7 @@ export default function Site() {
                       <button
                         type="button"
                         onClick={() => setValor('parceiros', { logos: dados.parceiros.logos.filter((_, i) => i !== index) })}
-                        className="inline-flex min-h-10 items-center border border-red-200 px-4 font-mono text-[10px] tracking-[0.1em] text-red-700 uppercase hover:bg-red-50"
+                        className="inline-flex min-h-10 items-center border border-red-200 px-4 font-mono text-[10px] tracking-[0.1em] text-red-700 uppercase hover:bg-red-500/10"
                       >
                         remover
                       </button>
@@ -580,7 +580,7 @@ export default function Site() {
       )}
 
       {aba === 'popup' && (
-        <div className="space-y-4 border border-line bg-white p-5">
+        <div className="space-y-4 border border-line bg-surface p-5">
           <div className="flex items-center gap-3">
             <label className="flex items-center gap-3 cursor-pointer">
               <input
@@ -694,7 +694,7 @@ export default function Site() {
       )}
 
       {aba === 'aiSupport' && (
-        <div className="space-y-4 border border-line bg-white p-5">
+        <div className="space-y-4 border border-line bg-surface p-5">
           <div className="flex items-center gap-3">
             <label className="flex items-center gap-3 cursor-pointer">
               <input
@@ -755,8 +755,8 @@ export default function Site() {
                   onClick={() => setValor('aiSupport', { model })}
                   className={`px-3 py-1.5 text-xs font-mono rounded-lg border transition-colors ${
                     dados.aiSupport.model === model
-                      ? 'bg-brand text-ink border-brand'
-                      : 'bg-white text-ink/70 border-line hover:border-brand'
+                      ? 'bg-brand text-night border-brand'
+                      : 'bg-surface text-ink/70 border-line hover:border-brand'
                   }`}
                 >
                   {model}
@@ -800,14 +800,14 @@ export default function Site() {
                 <button
                   type="button"
                   onClick={() => setValor('aiSupport', { mdInstructions: '' })}
-                  className="inline-flex min-h-10 items-center border border-red-200 px-4 font-mono text-[10px] tracking-[0.1em] text-red-700 uppercase hover:bg-red-50"
+                  className="inline-flex min-h-10 items-center border border-red-200 px-4 font-mono text-[10px] tracking-[0.1em] text-red-700 uppercase hover:bg-red-500/10"
                 >
                   remover instruções MD
                 </button>
               )}
             </div>
             {(dados.aiSupport.mdInstructions?.length || 0) > 0 && (
-              <div className="mt-3 p-3 bg-green-50 border border-green-200 rounded-lg">
+              <div className="mt-3 p-3 bg-green-500/10 border border-green-200 rounded-lg">
                 <p className="text-xs font-mono text-green-800 mb-2">Instruções MD carregadas ({dados.aiSupport.mdInstructions.length} caracteres):</p>
                 <pre className="text-xs text-green-700 bg-white/50 p-2 rounded overflow-auto max-h-32 whitespace-pre-wrap font-mono">{dados.aiSupport.mdInstructions.slice(0, 500)}{dados.aiSupport.mdInstructions.length > 500 ? '…' : ''}</pre>
               </div>
@@ -832,7 +832,7 @@ export default function Site() {
                   alert('Erro: ' + e.message)
                 }
               }}
-              className="mt-2 inline-flex min-h-10 items-center border border-line bg-white px-4 font-mono text-[10px] tracking-[0.1em] uppercase hover:border-ink"
+              className="mt-2 inline-flex min-h-10 items-center border border-line bg-surface px-4 font-mono text-[10px] tracking-[0.1em] uppercase hover:border-ink"
             >
               Testar API Key
             </button>

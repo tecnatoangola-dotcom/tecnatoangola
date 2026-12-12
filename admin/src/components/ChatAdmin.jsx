@@ -3,7 +3,7 @@ import { Bot, Send, XCircle } from 'lucide-react'
 import { api } from '../api.js'
 import Markdown from './Markdown.jsx'
 
-const INPUT = 'w-full border border-line bg-white px-3 py-2.5 text-sm focus:border-ink focus:outline-none'
+const INPUT = 'w-full border border-line bg-surface px-3 py-2.5 text-sm focus:border-ink focus:outline-none'
 
 // Chat admin flutuante — presente em TODAS as páginas do admin (via Layout).
 // Recebe e consulta relatórios das conversas do Tecnocrata, lê o conteúdo do
@@ -48,19 +48,19 @@ export default function ChatAdmin() {
       <button
         type="button"
         onClick={() => setAberto((v) => !v)}
-        className="fixed bottom-6 right-6 z-40 flex h-14 w-14 items-center justify-center rounded-full bg-ink text-white shadow-2xl transition-transform hover:scale-105 focus:outline-none focus:ring-2 focus:ring-brand focus:ring-offset-2 focus:ring-offset-paper"
+        className="fixed bottom-6 right-6 z-40 flex h-14 w-14 items-center justify-center rounded-full border border-white/15 bg-night text-white shadow-2xl transition-transform hover:scale-105 focus:outline-none focus:ring-2 focus:ring-brand focus:ring-offset-2 focus:ring-offset-paper"
         aria-label={aberto ? 'Fechar assistente de relatórios' : 'Abrir assistente de relatórios'}
         aria-expanded={aberto}
       >
         {aberto ? <XCircle size={22} strokeWidth={1.8} /> : <Bot size={22} strokeWidth={1.8} />}
         {!aberto && (
-          <span className="absolute -top-0.5 -right-0.5 h-3 w-3 rounded-full bg-brand border-2 border-paper" aria-hidden="true" />
+          <span className="absolute -top-0.5 -right-0.5 h-3 w-3 rounded-full bg-brand border-2 border-paper text-night" aria-hidden="true" />
         )}
       </button>
 
       {aberto && (
-        <div className="fixed bottom-24 right-6 z-40 flex h-[460px] w-[calc(100%-3rem)] max-w-md flex-col rounded-2xl border border-line bg-white shadow-2xl">
-          <div className="flex items-center justify-between border-b border-line bg-ink px-4 py-3 text-white">
+        <div className="fixed bottom-24 right-6 z-40 flex h-[460px] w-[calc(100%-3rem)] max-w-md flex-col rounded-2xl border border-line bg-surface shadow-2xl">
+          <div className="flex items-center justify-between border-b border-line bg-night px-4 py-3 text-white">
             <div className="flex items-center gap-2">
               <Bot size={16} strokeWidth={1.8} />
               <div>
@@ -111,7 +111,7 @@ export default function ChatAdmin() {
               type="button"
               onClick={enviar}
               disabled={busy || !input.trim()}
-              className="inline-flex h-10 w-10 shrink-0 items-center justify-center bg-ink text-white hover:bg-ink-soft disabled:opacity-40"
+              className="inline-flex h-10 w-10 shrink-0 items-center justify-center bg-ink text-paper hover:bg-ink-soft disabled:opacity-40"
               aria-label="Enviar"
             >
               <Send size={15} strokeWidth={1.8} />

@@ -122,7 +122,7 @@ export default function QuemSomos() {
       >
         <div className="mt-10 grid gap-5 sm:grid-cols-3">
           {c.pilares.map((pilar, i) => (
-            <div key={pilar.titulo} className="rounded-2xl border border-line bg-white p-6">
+            <div key={pilar.titulo} className="rounded-2xl border border-line bg-surface p-6">
               <span className="section-label flex items-center text-brand-deep">
                 <Icone nome={ICONES_PILARES[i]} className="h-4 w-4" />
               </span>
@@ -165,7 +165,7 @@ export default function QuemSomos() {
         </div>
       </Section>
 
-      <section className="bg-ink text-white">
+      <section className="bg-night text-white">
         <div className="mx-auto flex max-w-6xl flex-col items-start gap-6 px-5 py-16 sm:px-8 sm:py-20 lg:flex-row lg:items-center lg:justify-between">
           <div>
             <h2 className="max-w-xl text-3xl leading-tight font-bold sm:text-4xl">{c.ctaTitulo}</h2>
@@ -176,7 +176,7 @@ export default function QuemSomos() {
           <div className="flex w-full flex-col gap-3 sm:w-auto sm:flex-row">
             <Link
               to="/candidatura"
-              className="flex min-h-12 items-center justify-center rounded-full bg-brand px-7 py-3.5 text-sm font-semibold text-ink transition-colors hover:bg-brand-deep"
+              className="flex min-h-12 items-center justify-center rounded-full bg-brand px-7 py-3.5 text-sm font-semibold text-night transition-colors hover:bg-brand-deep"
             >
               {c.ctaBotao}
             </Link>

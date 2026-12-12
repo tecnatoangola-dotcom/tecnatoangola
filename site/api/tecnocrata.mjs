@@ -1,0 +1,486 @@
+// /api/tecnocrata — a Tecnocrata, agente que ajuda o utilizador a candidatar-se.
+//
+// Princípio: a Tecnocrata NÃO dá ideias nem inventa. Ouve, pergunta, organiza e
+// submete apenas o que o utilizador disse. Os dados extraídos pelo modelo são
+// validados aqui no servidor antes de entrarem no rascunho.
+//
+// GET  /api/tecnocrata                       → estado (rascunho, conversa, memória)
+// POST { accao: 'mensagem', mensagem }       → resposta + rascunho actualizado
+// POST { accao: 'campo', campo, valor }      → o utilizador corrige um campo no painel
+// POST { accao: 'video_falhou', motivo }     → conta tentativas (sugere WhatsApp após 3)
+// POST { accao: 'submeter', videoPath, fotoPath, consentimento }
+// POST { accao: 'reiniciar' }                → abandona o rascunho e começa outro
+import {
+  auditar, BUCKET, corpoDe, gerarReferencia, historico, ipDe, limiteExcedido,
+  nomeDe, notificar, prepararPedido, sb, tabelaEmFalta, utilizadorDe,
+} from './_lib/servidor.mjs'
+import {
+  AREAS, CAMPOS, MUNICIPIOS, VIDEO_MAX_MB, VIDEO_MAX_SEGUNDOS,
+  camposEmFalta, documentosSugeridos, obrigatoriosEmFalta, progresso, validarCampo,
+} from '../src/lib/regrasCandidatura.js'
+
+export const maxDuration = 60
+
+const NVIDIA_API_KEY = process.env.NVIDIA_API_KEY
+const NVIDIA_MODEL = process.env.TECNOCRATA_MODEL || process.env.NVIDIA_MODEL || 'nvidia/nemotron-3-ultra-550b-a55b'
+const NVIDIA_TIMEOUT_MS = 25_000
+const WHATSAPP = 'https://wa.me/244935073125'
+const CAMPOS_TEXTO = CAMPOS.map((c) => c.chave)
+
+class ErroPedido extends Error {
+  constructor(status, mensagem) {
+    super(mensagem)
+    this.status = status
+  }
+}
+
+// ── Memória persistente ───────────────────────────────────────────────────
+function resumoMemoria(factos = {}) {
+  const partes = []
+  if (factos.nome) partes.push(`Nome: ${factos.nome}.`)
+  if (factos.equipas?.length) partes.push(`Equipas que já indicou: ${factos.equipas.join(', ')}.`)
+  if (factos.municipio) partes.push(`Município: ${factos.municipio}.`)
+  if (factos.whatsapp) partes.push(`WhatsApp dado antes: ${factos.whatsapp}.`)
+  if (factos.candidaturas?.length) {
+    partes.push(`Candidaturas submetidas: ${factos.candidaturas.map((c) => `${c.projecto} (${c.referencia}, ${c.data?.slice(0, 10)})`).join('; ')}.`)
+  }
+  if (factos.rascunho) partes.push(`Rascunho em curso: ${factos.rascunho.projecto || 'sem nome ainda'}, ${factos.rascunho.progresso || 0}% preenchido.`)
+  if (factos.ultima_visita) partes.push(`Última visita: ${factos.ultima_visita.slice(0, 10)}.`)
+  return partes.join(' ')
+}
+
+async function lerMemoria(userId) {
+  const { data, error } = await sb.from('tecnocrata_memorias').select('*').eq('user_id', userId).maybeSingle()
+  if (error) throw error
+  return data
+}
+
+async function guardarMemoria(userId, alterar, { novaSessao = false } = {}) {
+  const actual = (await lerMemoria(userId)) || { factos: {}, total_sessoes: 0 }
+  const factos = alterar({ ...(actual.factos || {}) }) || actual.factos
+  const linha = {
+    user_id: userId,
+    factos,
+    resumo: resumoMemoria(factos),
+    total_sessoes: (actual.total_sessoes || 0) + (novaSessao ? 1 : 0),
+    actualizado_em: new Date().toISOString(),
+  }
+  const { error } = await sb.from('tecnocrata_memorias').upsert(linha, { onConflict: 'user_id' })
+  if (error) console.warn('[tecnocrata] memória não guardada:', error.message)
+  return linha
+}
+
+// ── Rascunho e conversa ───────────────────────────────────────────────────
+async function rascunhoActivo(userId, { criar = true } = {}) {
+  const { data, error } = await sb.from('tecnocrata_rascunhos').select('*')
+    .eq('user_id', userId).eq('estado', 'em_curso').order('actualizado_em', { ascending: false }).limit(1)
+  if (error) throw error
+  if (data?.[0]) return data[0]
+  if (!criar) return null
+  const { data: novo, error: errNovo } = await sb.from('tecnocrata_rascunhos')
+    .insert({ user_id: userId, referencia: gerarReferencia(), estado: 'em_curso', progresso: 0, tentativas_video: 0, dados: {}, em_falta: CAMPOS_TEXTO.filter((c) => c !== 'email') })
+    .select('*').single()
+  if (errNovo) throw errNovo
+  return novo
+}
+
+async function conversaDe(rascunho, user, userAgent) {
+  if (rascunho.conversa_id) return rascunho.conversa_id
+  const sessao = `tecnocrata:${rascunho.id}`
+  const { data, error } = await sb.from('ai_conversas')
+    .upsert({ sessao_id: sessao, user_id: user.id, visitante_id: user.id, modo: 'candidatura', pagina: '/tecnocrata', user_agent: userAgent ? String(userAgent).slice(0, 300) : null, estado: 'ativa' }, { onConflict: 'sessao_id' })
+    .select('id').single()
+  if (error) throw error
+  await sb.from('tecnocrata_rascunhos').update({ conversa_id: data.id }).eq('id', rascunho.id)
+  rascunho.conversa_id = data.id
+  return data.id
+}
+
+async function guardarMensagem(conversaId, papel, conteudo) {
+  const texto = String(conteudo || '').slice(0, 8000)
+  if (!texto.trim()) return
+  await sb.from('ai_mensagens').insert({ conversa_id: conversaId, papel, conteudo: texto, modelo: papel === 'assistant' ? NVIDIA_MODEL : null })
+  const { count } = await sb.from('ai_mensagens').select('id', { count: 'exact', head: true }).eq('conversa_id', conversaId)
+  await sb.from('ai_conversas').update({ total_mensagens: count || 0, actualizado_em: new Date().toISOString() }).eq('id', conversaId)
+}
+
+async function mensagensDe(conversaId, limite = 80) {
+  const { data } = await sb.from('ai_mensagens').select('papel, conteudo, criado_em')
+    .eq('conversa_id', conversaId).in('papel', ['user', 'assistant']).order('criado_em', { ascending: false }).limit(limite)
+  return (data || []).reverse()
+}
+
+function estadoRascunho(r) {
+  const dados = r.dados || {}
+  const publicos = Object.fromEntries(Object.entries(dados).filter(([k]) => !k.startsWith('_')))
+  return {
+    id: r.id,
+    referencia: r.referencia,
+    dados: publicos,
+    descricao_proposta: dados._meta?.descricao_proposta || null,
+    em_falta: camposEmFalta(dados),
+    progresso: r.progresso || 0,
+    tentativas_video: r.tentativas_video || 0,
+    estado: r.estado,
+    actualizado_em: r.actualizado_em,
+    documentos: documentosSugeridos(dados.area),
+  }
+}
+
+async function guardarRascunho(rascunho, dados, extra = {}) {
+  const emFalta = camposEmFalta(dados)
+  const patch = {
+    dados,
+    em_falta: emFalta,
+    progresso: progresso(dados),
+    actualizado_em: new Date().toISOString(),
+    ...extra,
+  }
+  const { data, error } = await sb.from('tecnocrata_rascunhos').update(patch).eq('id', rascunho.id).select('*').single()
+  if (error) throw error
+  return data
+}
+
+// ── Prompt e interpretação da resposta do modelo ──────────────────────────
+function promptSistema({ nome, dados, memoria, primeiraVez }) {
+  const emFalta = camposEmFalta(dados)
+  const proximo = CAMPOS.find((c) => emFalta.includes(c.chave))
+  const conhecidos = Object.fromEntries(CAMPOS_TEXTO.filter((k) => dados[k]).map((k) => [k, dados[k]]))
+  return `És a **Tecnocrata**, a agente do TECNATO (plataforma angolana de talentos) que ajuda ${nome} a submeter a candidatura de um projecto. Falas português de Angola, com calor humano e frases curtas.
+
+REGRA MAIS IMPORTANTE — NÃO DÁS IDEIAS NEM INVENTAS:
+- A ideia, o problema, a solução e o impacto têm de vir SEMPRE do utilizador.
+- Nunca sugiras nomes, funcionalidades, problemas, soluções, públicos, números ou resultados.
+- Se o utilizador pedir ideias ("o que posso fazer?", "dá-me uma ideia", "melhora o meu projecto"), explica com simpatia que a ideia tem de ser dele e que tu ajudas a organizar e submeter o que ele te disser. Marca "pedido_ideias": true.
+- Se algo não estiver claro, PERGUNTA. Nunca completes com suposições.
+
+O TEU TRABALHO:
+1. Ouvir a ideia do utilizador.
+2. Fazer perguntas quando o contexto não estiver claro (uma ou duas de cada vez).
+3. Pedir, a conversar, os dados da candidatura que faltam: ${CAMPOS.map((c) => c.rotulo).join(', ')}.
+4. Formular a descrição (40 a 800 caracteres) usando SÓ o que o utilizador disse — podes reorganizar e corrigir a escrita, mas não acrescentar factos. Mostra-lha e pede confirmação antes de a considerar final.
+5. Quando todos os dados estiverem prontos, lembra que no painel ao lado é preciso juntar o vídeo (até ${VIDEO_MAX_SEGUNDOS} s e ${VIDEO_MAX_MB} MB — pode gravar pela câmara) e a foto da equipa, e perguntar se pode submeter.
+6. Nunca digas que já submeteste: a submissão acontece quando o utilizador confirma no botão.
+
+Áreas válidas: ${AREAS.join(' | ')}.
+Municípios válidos: ${MUNICIPIOS.join(' | ')}.
+
+${primeiraVez ? 'É a primeira conversa com este utilizador.' : `MEMÓRIA DO UTILIZADOR (de sessões anteriores — usa para o reconhecer e retomar, mas confirma dados antigos antes de os reutilizar): ${memoria || 'sem registos.'}`}
+
+RASCUNHO ACTUAL (já confirmado pelo utilizador): ${JSON.stringify(conhecidos)}
+${dados._meta?.descricao_proposta && !dados.descricao ? `Descrição proposta à espera de confirmação: "${dados._meta.descricao_proposta}"` : ''}
+Em falta: ${emFalta.length ? emFalta.join(', ') : 'nada — falta só o vídeo, a foto e a confirmação'}.
+${proximo ? `Próximo dado a pedir (se fizer sentido na conversa): ${proximo.rotulo}.` : ''}
+
+FORMATO DA RESPOSTA:
+Primeiro a mensagem para o utilizador (markdown simples, sem cabeçalhos nem tabelas). Depois, no fim, SEMPRE um bloco:
+<dados>{"equipa":null,"projecto":null,"area":null,"municipio":null,"whatsapp":null,"email":null,"descricao_proposta":null,"descricao_confirmada":false,"pronto_para_submeter":false,"pedido_ideias":false}</dados>
+Preenche cada campo só com o que o utilizador DISSE nesta conversa (para email, "" se disse que não quer deixar). Usa null para o que não sabes. "descricao_confirmada": true só quando o utilizador aprovou a descrição proposta. "pronto_para_submeter": true só quando o utilizador disse que quer submeter.`
+}
+
+function limparResposta(texto) {
+  return String(texto || '')
+    .replace(/<think>[\s\S]*?<\/think>/gi, '')
+    .replace(/<think>[\s\S]*$/i, '')
+    .trim()
+}
+
+function separarDados(texto) {
+  const limpo = limparResposta(texto)
+  const m = limpo.match(/<dados>([\s\S]*?)(<\/dados>|$)/i)
+  let dados = null
+  if (m) {
+    const bruto = m[1].replace(/```json|```/g, '').trim()
+    const inicio = bruto.indexOf('{')
+    const fim = bruto.lastIndexOf('}')
+    if (inicio !== -1 && fim > inicio) {
+      try { dados = JSON.parse(bruto.slice(inicio, fim + 1)) } catch { dados = null }
+    }
+  }
+  const visivel = limpo.replace(/<dados>[\s\S]*?(<\/dados>|$)/gi, '').trim()
+  return { visivel, dados }
+}
+
+// Aplica ao rascunho só os valores que passam a validação.
+function aplicarExtraidos(dados, extraidos) {
+  const novo = { ...dados, _meta: { ...(dados._meta || {}) } }
+  const alterados = []
+  if (!extraidos || typeof extraidos !== 'object') return { novo, alterados }
+  for (const chave of ['equipa', 'projecto', 'area', 'municipio', 'whatsapp', 'email']) {
+    const v = extraidos[chave]
+    if (v === null || v === undefined) continue
+    if (chave !== 'email' && typeof v === 'string' && !v.trim()) continue
+    const { valor, erro } = validarCampo(chave, v)
+    if (!erro && valor !== null && novo[chave] !== valor) {
+      novo[chave] = valor
+      alterados.push(chave)
+    }
+  }
+  if (typeof extraidos.descricao_proposta === 'string' && extraidos.descricao_proposta.trim().length >= 20) {
+    novo._meta.descricao_proposta = extraidos.descricao_proposta.trim().slice(0, 800)
+  }
+  if (extraidos.descricao_confirmada === true && novo._meta.descricao_proposta) {
+    const { valor, erro } = validarCampo('descricao', novo._meta.descricao_proposta)
+    if (!erro && novo.descricao !== valor) {
+      novo.descricao = valor
+      alterados.push('descricao')
+    }
+  }
+  return { novo, alterados }
+}
+
+// Modo guiado (sem IA): pergunta campo a campo e guarda as palavras do utilizador.
+function respostaGuiada(dados, mensagem) {
+  const novo = { ...dados, _meta: { ...(dados._meta || {}) } }
+  const aguarda = novo._meta.aguarda
+  let aviso = ''
+  if (aguarda && mensagem) {
+    const { valor, erro } = validarCampo(aguarda, mensagem)
+    if (erro) aviso = `${erro} `
+    else novo[aguarda] = valor
+  }
+  const emFalta = camposEmFalta(novo)
+  const proximo = CAMPOS.find((c) => emFalta.includes(c.chave))
+  if (!proximo) {
+    novo._meta.aguarda = null
+    return { novo, texto: `${aviso}Tenho todos os dados da candidatura. Junta agora o **vídeo** e a **foto da equipa** no painel, confirma a autorização e carrega em **Submeter candidatura**.` }
+  }
+  novo._meta.aguarda = proximo.chave
+  return { novo, texto: `${aviso}${proximo.pergunta}` }
+}
+
+async function chamarModelo(mensagens) {
+  if (!NVIDIA_API_KEY) throw new Error('sem chave')
+  const ctrl = new AbortController()
+  const timer = setTimeout(() => ctrl.abort(), NVIDIA_TIMEOUT_MS)
+  try {
+    const r = await fetch('https://integrate.api.nvidia.com/v1/chat/completions', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${NVIDIA_API_KEY}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ model: NVIDIA_MODEL, messages: mensagens, max_tokens: 1400, temperature: 0.3 }),
+      signal: ctrl.signal,
+    })
+    if (!r.ok) throw new Error(`NVIDIA ${r.status}`)
+    const data = await r.json()
+    return data.choices?.[0]?.message?.content || ''
+  } finally {
+    clearTimeout(timer)
+  }
+}
+
+function saudacao(nome, memoria, rascunho) {
+  const primeiro = nome.split(' ')[0]
+  const f = memoria?.factos || {}
+  if (f.candidaturas?.length || f.rascunho) {
+    const ultima = f.candidaturas?.[f.candidaturas.length - 1]
+    const extra = rascunho.progresso > 0
+      ? `Temos um rascunho guardado com ${rascunho.progresso}% preenchido — podemos continuar de onde paraste.`
+      : ultima
+        ? `A tua última candidatura foi **${ultima.projecto}** (${ultima.referencia}). Vamos preparar uma nova?`
+        : 'Vamos continuar?'
+    return `Bem-vindo de volta, **${primeiro}**! ${extra}\n\nLembra-te: a ideia é tua — eu ajudo-te a organizá-la e a submetê-la. Conta-me o que tens em mente.`
+  }
+  return `Olá, **${primeiro}**! Sou a **Tecnocrata**, a agente do TECNATO que te ajuda a fazer a candidatura.\n\nFunciona assim: tu contas-me a tua ideia por palavras tuas, eu faço algumas perguntas, organizo os dados e no fim submetemos juntos — com o **selo Tecnocrata**. Não invento nada: tudo o que for enviado sai das tuas respostas.\n\nPara começar: **qual é o projecto que queres apresentar?**`
+}
+
+// ── Handler ───────────────────────────────────────────────────────────────
+export default async function handler(req, res) {
+  if (!prepararPedido(req, res)) return
+  const user = await utilizadorDe(req)
+  if (!user) return res.status(401).json({ error: 'Entra na tua conta para falares com a Tecnocrata.' })
+  if (limiteExcedido(`tec:${user.id}`, 40)) return res.status(429).json({ error: 'Demasiados pedidos seguidos. Espera um minuto.' })
+  const corpo = req.method === 'POST' ? corpoDe(req) : {}
+  if (corpo === null) return res.status(400).json({ error: 'JSON inválido.' })
+  const accao = req.method === 'GET' ? 'estado' : String(corpo.accao || '')
+  const ip = ipDe(req)
+
+  try {
+    const { data: perfil } = await sb.from('perfis').select('nome, whatsapp, municipio').eq('user_id', user.id).maybeSingle()
+    const nome = nomeDe(user, perfil)
+
+    if (accao === 'estado' || accao === 'reiniciar') {
+      if (accao === 'reiniciar') {
+        const actual = await rascunhoActivo(user.id, { criar: false })
+        if (actual) {
+          await sb.from('tecnocrata_rascunhos').update({ estado: 'abandonado', actualizado_em: new Date().toISOString() }).eq('id', actual.id)
+          await auditar({ actor_tipo: 'utilizador', actor: user.id, actor_nome: nome, accao: 'tecnocrata.reiniciar', alvo_tipo: 'rascunho', alvo_id: actual.referencia, ip })
+        }
+      }
+      const memoria = await lerMemoria(user.id)
+      const rascunho = await rascunhoActivo(user.id)
+      const conversaId = await conversaDe(rascunho, user, req.headers['user-agent'])
+      let mensagens = await mensagensDe(conversaId)
+      if (!mensagens.length) {
+        const ola = saudacao(nome, memoria, rascunho)
+        await guardarMensagem(conversaId, 'assistant', ola)
+        mensagens = [{ papel: 'assistant', conteudo: ola, criado_em: new Date().toISOString() }]
+      }
+      const passouTempo = !memoria || Date.now() - new Date(memoria.actualizado_em).getTime() > 6 * 3600_000
+      const mem = await guardarMemoria(user.id, (f) => ({
+        ...f,
+        nome,
+        ultima_visita: new Date().toISOString(),
+        rascunho: { referencia: rascunho.referencia, projecto: rascunho.dados?.projecto || null, progresso: rascunho.progresso || 0 },
+      }), { novaSessao: passouTempo })
+      return res.status(200).json({
+        nome,
+        rascunho: estadoRascunho(rascunho),
+        mensagens,
+        memoria: { resumo: mem.resumo, total_sessoes: mem.total_sessoes, reconhecido: Boolean(memoria) },
+        campos: CAMPOS,
+        whatsapp: WHATSAPP,
+      })
+    }
+
+    const rascunho = await rascunhoActivo(user.id)
+
+    if (accao === 'mensagem') {
+      if (limiteExcedido(`tecmsg:${user.id}`, 12)) return res.status(429).json({ error: 'Calma 🙂 — espera um minuto antes de enviar mais mensagens.' })
+      const mensagem = String(corpo.mensagem || '').trim()
+      if (!mensagem) return res.status(400).json({ error: 'Escreve uma mensagem.' })
+      if (mensagem.length > 3000) return res.status(400).json({ error: 'Mensagem demasiado longa (máx. 3000 caracteres).' })
+
+      const conversaId = await conversaDe(rascunho, user, req.headers['user-agent'])
+      const anteriores = await mensagensDe(conversaId, 30)
+      await guardarMensagem(conversaId, 'user', mensagem)
+      const memoria = await lerMemoria(user.id)
+      const dados = rascunho.dados || {}
+
+      let resposta = ''
+      let novo = dados
+      let alterados = []
+      let modo = 'ia'
+      let flags = {}
+      try {
+        const bruto = await chamarModelo([
+          { role: 'system', content: promptSistema({ nome, dados, memoria: memoria?.resumo, primeiraVez: !memoria?.factos?.candidaturas?.length && (memoria?.total_sessoes || 0) <= 1 }) },
+          ...anteriores.map((m) => ({ role: m.papel === 'assistant' ? 'assistant' : 'user', content: m.conteudo.slice(0, 4000) })),
+          { role: 'user', content: mensagem },
+        ])
+        const { visivel, dados: extraidos } = separarDados(bruto)
+        if (!visivel) throw new Error('resposta vazia')
+        resposta = visivel
+        flags = extraidos || {}
+        ;({ novo, alterados } = aplicarExtraidos(dados, extraidos))
+        novo._meta.aguarda = null
+      } catch (e) {
+        console.warn('[tecnocrata] modo guiado:', e.message)
+        modo = 'guiado'
+        const guiada = respostaGuiada(dados, dados._meta?.aguarda ? mensagem : '')
+        novo = guiada.novo
+        resposta = guiada.texto
+      }
+
+      const estavaCompleto = obrigatoriosEmFalta(dados).length === 0
+      const ficouCompleto = obrigatoriosEmFalta(novo).length === 0
+      if (ficouCompleto && !estavaCompleto && !novo._meta.notificado_completo) {
+        novo._meta.notificado_completo = true
+        await notificar({ destino: 'utilizador', user_id: user.id, tipo: 'tecnocrata', titulo: 'A Tecnocrata terminou o rascunho', corpo: `Os dados de ${novo.projecto} estão completos. Falta juntar o vídeo e a foto e confirmar a submissão.`, link: '/tecnocrata' })
+      }
+
+      const guardado = await guardarRascunho(rascunho, novo)
+      await guardarMensagem(conversaId, 'assistant', resposta)
+      if (alterados.length) {
+        await guardarMemoria(user.id, (f) => ({
+          ...f,
+          equipas: novo.equipa ? [...new Set([...(f.equipas || []), novo.equipa])].slice(-5) : f.equipas,
+          municipio: novo.municipio || f.municipio,
+          whatsapp: novo.whatsapp || f.whatsapp,
+          rascunho: { referencia: guardado.referencia, projecto: novo.projecto || null, progresso: guardado.progresso },
+        }))
+      }
+      return res.status(200).json({
+        resposta,
+        modo,
+        alterados,
+        pronto_para_submeter: Boolean(flags.pronto_para_submeter) && ficouCompleto,
+        pedido_ideias: Boolean(flags.pedido_ideias),
+        rascunho: estadoRascunho(guardado),
+      })
+    }
+
+    if (accao === 'campo') {
+      const campo = String(corpo.campo || '')
+      if (!CAMPOS_TEXTO.includes(campo)) return res.status(400).json({ error: 'Campo inválido.' })
+      const { valor, erro } = validarCampo(campo, corpo.valor)
+      if (erro) return res.status(422).json({ error: erro, campo })
+      const dados = { ...(rascunho.dados || {}), [campo]: valor, _meta: { ...(rascunho.dados?._meta || {}) } }
+      if (campo === 'descricao') dados._meta.descricao_proposta = valor
+      const guardado = await guardarRascunho(rascunho, dados)
+      return res.status(200).json({ rascunho: estadoRascunho(guardado) })
+    }
+
+    if (accao === 'video_falhou') {
+      const tentativas = (rascunho.tentativas_video || 0) + 1
+      await sb.from('tecnocrata_rascunhos').update({ tentativas_video: tentativas, actualizado_em: new Date().toISOString() }).eq('id', rascunho.id)
+      await auditar({ actor_tipo: 'utilizador', actor: user.id, actor_nome: nome, accao: 'tecnocrata.video_falhou', alvo_tipo: 'rascunho', alvo_id: rascunho.referencia, detalhes: { tentativas, motivo: String(corpo.motivo || '').slice(0, 200) }, ip })
+      return res.status(200).json({ tentativas, sugerir_whatsapp: tentativas >= 3, whatsapp: WHATSAPP })
+    }
+
+    if (accao === 'submeter') {
+      if (corpo.consentimento !== true) throw new ErroPedido(400, 'É preciso autorizar o tratamento dos dados.')
+      const dados = rascunho.dados || {}
+      const emFalta = obrigatoriosEmFalta(dados)
+      if (emFalta.length) throw new ErroPedido(422, `Ainda faltam dados: ${emFalta.join(', ')}.`)
+      const ref = rascunho.referencia
+      const videoPath = String(corpo.videoPath || '')
+      const fotoPath = String(corpo.fotoPath || '')
+      if (!videoPath.startsWith(`${ref}/`) || !fotoPath.startsWith(`${ref}/`)) throw new ErroPedido(400, 'Vídeo ou foto em falta.')
+      const { data: ficheiros } = await sb.storage.from(BUCKET).list(ref, { limit: 50 })
+      const nomes = new Set((ficheiros || []).map((f) => `${ref}/${f.name}`))
+      if (!nomes.has(videoPath) || !nomes.has(fotoPath)) throw new ErroPedido(400, 'Não encontrámos o vídeo ou a foto enviados. Volta a enviá-los.')
+
+      const { data: cand, error } = await sb.from('candidaturas').insert({
+        user_id: user.id,
+        referencia: ref,
+        equipa: dados.equipa,
+        projecto: dados.projecto,
+        municipio: dados.municipio,
+        area: dados.area,
+        whatsapp: dados.whatsapp,
+        email: dados.email || user.email || null,
+        descricao: dados.descricao,
+        video_path: videoPath,
+        foto_path: fotoPath,
+        status: 'submetida',
+        selo_tecnocrata: true,
+        origem: 'tecnocrata',
+        versao: 1,
+      }).select('referencia, equipa, projecto, municipio, area, whatsapp, email, descricao, status, created_at, selo_tecnocrata').single()
+      if (error) {
+        if (error.code === '23505') throw new ErroPedido(409, 'Esta candidatura já foi submetida.')
+        throw error
+      }
+
+      const agora = new Date().toISOString()
+      await sb.from('tecnocrata_rascunhos').update({ estado: 'submetido', submetido_em: agora, actualizado_em: agora, progresso: 100 }).eq('id', rascunho.id)
+      const conversaId = await conversaDe(rascunho, user, req.headers['user-agent'])
+      const fecho = `Pronto, **${nome.split(' ')[0]}**! A candidatura **${cand.projecto}** foi submetida com o **selo Tecnocrata**.\n\nReferência: **${ref}** — guarda-a. Vais receber aqui e no teu perfil as actualizações da equipa TECNATO.\n\nQueres que prepare um **comprovativo da candidatura em PDF**?`
+      await guardarMensagem(conversaId, 'assistant', fecho)
+      await sb.from('ai_conversas').update({ estado: 'concluida', classificacao: 'sucesso' }).eq('id', conversaId)
+
+      await Promise.all([
+        historico({ referencia: ref, evento: 'criada', autor_tipo: 'tecnocrata', autor: user.id, detalhes: { origem: 'tecnocrata', selo: true } }),
+        auditar({ actor_tipo: 'tecnocrata', actor: user.id, actor_nome: nome, accao: 'candidatura.criar', alvo_tipo: 'candidatura', alvo_id: ref, detalhes: { origem: 'tecnocrata', selo: true }, ip }),
+        notificar({ destino: 'admin', tipo: 'tecnocrata', titulo: 'Nova candidatura com selo Tecnocrata', corpo: `${cand.projecto} · ${cand.equipa} · ${cand.municipio} (${ref})`, link: `/candidaturas?ref=${ref}` }),
+        notificar({ destino: 'utilizador', user_id: user.id, tipo: 'candidatura', titulo: 'Candidatura submetida com selo Tecnocrata', corpo: `${cand.projecto} (${ref}) está em análise pela equipa TECNATO.`, link: '/perfil?aba=candidaturas' }),
+        guardarMemoria(user.id, (f) => ({
+          ...f,
+          candidaturas: [...(f.candidaturas || []), { referencia: ref, projecto: cand.projecto, data: agora }].slice(-10),
+          rascunho: null,
+        })),
+      ])
+      return res.status(200).json({ ok: true, candidatura: cand, mensagem: fecho })
+    }
+
+    return res.status(400).json({ error: 'Acção desconhecida.' })
+  } catch (e) {
+    if (e instanceof ErroPedido) return res.status(e.status).json({ error: e.message })
+    if (tabelaEmFalta(e)) {
+      console.error('[tecnocrata] migração pendente:', e.message)
+      return res.status(503).json({ error: 'A Tecnocrata está a ser activada. Tenta daqui a pouco ou usa o formulário de candidatura.' })
+    }
+    console.error('[tecnocrata]', accao, e?.message)
+    return res.status(500).json({ error: 'A Tecnocrata teve um problema. Tenta novamente.' })
+  }
+}

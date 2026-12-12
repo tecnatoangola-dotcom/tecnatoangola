@@ -56,7 +56,7 @@ function FloatingYouTubeButton() {
       target="_blank"
       rel="noreferrer"
       aria-label={c.ariaCanal}
-      className="fixed left-4 top-1/2 -translate-y-1/2 z-50 flex items-center gap-3 bg-ink text-white px-4 py-3 rounded-r-2xl shadow-xl border border-line transition-all duration-300 hover:bg-brand hover:text-ink hover:shadow-[0_0_30px_rgba(255,160,0,0.4)] hover:scale-105 focus:outline-none focus:ring-2 focus:ring-brand focus:ring-offset-2 focus:ring-offset-ink lg:left-6"
+      className="fixed left-4 top-1/2 -translate-y-1/2 z-50 flex items-center gap-3 bg-ink text-paper px-4 py-3 rounded-r-2xl shadow-xl border border-line transition-all duration-300 hover:bg-brand hover:text-night hover:shadow-[0_0_30px_rgba(255,160,0,0.4)] hover:scale-105 focus:outline-none focus:ring-2 focus:ring-brand focus:ring-offset-2 focus:ring-offset-ink lg:left-6"
       style={{ transform: 'translateY(-50%)' }}
     >
       <YouTubeIcon />
@@ -136,12 +136,12 @@ export function SitePopup() {
 
   return (
     <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-fade-in" role="dialog" aria-modal="true" aria-labelledby="popup-title">
-      <div className="relative w-full max-w-lg max-h-[90vh] overflow-hidden rounded-2xl bg-white shadow-2xl border border-line animate-slide-up">
+      <div className="relative w-full max-w-lg max-h-[90vh] overflow-hidden rounded-2xl bg-surface shadow-2xl border border-line animate-slide-up">
         {/* Botão fechar */}
         <button
           type="button"
           onClick={() => handleClose(false)}
-          className="absolute top-3 right-3 z-10 p-1.5 rounded-full bg-white/90 text-ink/60 hover:bg-white hover:text-ink transition-colors focus:outline-none focus:ring-2 focus:ring-brand"
+          className="absolute top-3 right-3 z-10 p-1.5 rounded-full bg-white/90 text-ink/60 hover:bg-surface hover:text-ink transition-colors focus:outline-none focus:ring-2 focus:ring-brand"
           aria-label={c.fecharAnuncio}
         >
           <CloseIcon />
@@ -193,7 +193,7 @@ export function SitePopup() {
               href={botaoLink}
               target="_blank"
               rel="noopener noreferrer"
-              className="mt-5 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-ink px-5 py-3.5 font-mono text-[11px] tracking-[0.1em] uppercase text-white transition-colors hover:bg-brand hover:text-ink sm:w-auto"
+              className="mt-5 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-ink px-5 py-3.5 font-mono text-[11px] tracking-[0.1em] uppercase text-paper transition-colors hover:bg-brand hover:text-night sm:w-auto"
             >
               {botaoTexto}
               <span aria-hidden="true">→</span>

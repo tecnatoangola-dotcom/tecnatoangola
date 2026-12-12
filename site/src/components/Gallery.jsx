@@ -5,7 +5,7 @@ function Card({ photo, duplicate }) {
   return (
     <figure
       aria-hidden={duplicate}
-      className="mr-3 w-68 shrink-0 overflow-hidden border border-line bg-white sm:mr-4 sm:w-80"
+      className="mr-3 w-68 shrink-0 overflow-hidden border border-line bg-surface sm:mr-4 sm:w-80"
     >
       <img
         src={photo.src}

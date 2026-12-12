@@ -141,7 +141,7 @@ export default function Redefinir() {
       </Link>
 
       <div className="mt-8 flex justify-center">
-        <img src={LOGO} alt="TECNATO" className="h-14 w-auto" />
+        <img src={LOGO} alt="TECNATO" className="logo-adaptavel h-14 w-auto" />
       </div>
 
       {estado === 'a-carregar' && (
@@ -158,18 +158,18 @@ export default function Redefinir() {
         <>
           <p className="section-label mt-8 text-brand-deep">{c.label}</p>
           <h1 className="mt-4 text-3xl font-bold sm:text-4xl">{c.linkInvalidoTitulo}</h1>
-          <div role="alert" className="mt-4 rounded-xl border border-line bg-white px-4 py-3.5 text-sm leading-relaxed text-ink/80">
+          <div role="alert" className="mt-4 rounded-xl border border-line bg-surface px-4 py-3.5 text-sm leading-relaxed text-ink/80">
             {erroLink}
           </div>
           <Link
             to="/recuperar"
-            className="mt-8 flex min-h-12 items-center justify-center rounded-full bg-ink px-6 py-3.5 text-sm font-semibold text-white"
+            className="mt-8 flex min-h-12 items-center justify-center rounded-full bg-ink px-6 py-3.5 text-sm font-semibold text-paper"
           >
             {c.pedirNovo}
           </Link>
           <Link
             to="/entrar"
-            className="mt-3 flex min-h-12 items-center justify-center rounded-full border border-line bg-white px-6 py-3.5 text-sm font-semibold text-ink"
+            className="mt-3 flex min-h-12 items-center justify-center rounded-full border border-line bg-surface px-6 py-3.5 text-sm font-semibold text-ink"
           >
             {c.entrarConta}
           </Link>
@@ -185,7 +185,7 @@ export default function Redefinir() {
           </p>
           <Link
             to="/recuperar"
-            className="mt-8 flex min-h-12 items-center justify-center rounded-full bg-ink px-6 py-3.5 text-sm font-semibold text-white"
+            className="mt-8 flex min-h-12 items-center justify-center rounded-full bg-ink px-6 py-3.5 text-sm font-semibold text-paper"
           >
             {c.pedirNovo}
           </Link>
@@ -209,7 +209,7 @@ export default function Redefinir() {
                 required
                 value={password}
                 onChange={(event) => setPassword(event.target.value)}
-                className="mt-2 w-full rounded-xl border border-line bg-white px-4 py-3 text-sm outline-none focus:border-ink"
+                className="mt-2 w-full rounded-xl border border-line bg-surface px-4 py-3 text-sm outline-none focus:border-ink"
               />
             </div>
             <div>
@@ -221,18 +221,18 @@ export default function Redefinir() {
                 required
                 value={confirmar}
                 onChange={(event) => setConfirmar(event.target.value)}
-                className="mt-2 w-full rounded-xl border border-line bg-white px-4 py-3 text-sm outline-none focus:border-ink"
+                className="mt-2 w-full rounded-xl border border-line bg-surface px-4 py-3 text-sm outline-none focus:border-ink"
               />
             </div>
             {erro && (
-              <div role="alert" className="rounded-xl border border-line bg-white px-4 py-3 text-sm text-ink/80">
+              <div role="alert" className="rounded-xl border border-line bg-surface px-4 py-3 text-sm text-ink/80">
                 {erro}
               </div>
             )}
             <button
               type="submit"
               disabled={busy}
-              className="flex min-h-12 w-full items-center justify-center rounded-full bg-ink px-6 py-3.5 text-sm font-semibold text-white disabled:opacity-60"
+              className="flex min-h-12 w-full items-center justify-center rounded-full bg-ink px-6 py-3.5 text-sm font-semibold text-paper disabled:opacity-60"
             >
               {busy ? c.aGuardar : c.guardar}
             </button>
@@ -250,7 +250,7 @@ export default function Redefinir() {
           <button
             type="button"
             onClick={() => navigate('/perfil')}
-            className="mt-8 flex min-h-12 w-full items-center justify-center rounded-full bg-ink px-6 py-3.5 text-sm font-semibold text-white"
+            className="mt-8 flex min-h-12 w-full items-center justify-center rounded-full bg-night px-6 py-3.5 text-sm font-semibold text-white"
           >
             {c.irPerfil}
           </button>

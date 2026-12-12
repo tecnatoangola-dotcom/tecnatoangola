@@ -89,7 +89,7 @@ export default function Hero() {
           <div aria-hidden="true" className="absolute inset-0 technical-grid opacity-45" />
           <div className="hero-reveal relative">
             <p className="section-label flex items-center gap-3 text-ink/55">
-              <span className="animate-soft-pulse h-1.5 w-1.5 bg-brand" />
+              <span className="animate-soft-pulse h-1.5 w-1.5 bg-brand text-night" />
               {c.etiqueta}
             </p>
             <h1 className="mt-10 max-w-4xl text-[3.25rem] leading-[0.88] font-semibold tracking-[-0.07em] sm:text-7xl lg:text-[7.4rem]">
@@ -107,14 +107,14 @@ export default function Hero() {
             <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:items-center">
               <Link
                 to="/candidatura"
-                className="inline-flex min-h-13 w-full items-center justify-center gap-2 bg-ink px-6 py-4 font-mono text-[11px] font-medium tracking-[0.1em] uppercase text-white transition-colors hover:bg-brand hover:text-ink sm:w-auto"
+                className="inline-flex min-h-13 w-full items-center justify-center gap-2 bg-ink px-6 py-4 font-mono text-[11px] font-medium tracking-[0.1em] uppercase text-paper transition-colors hover:bg-brand hover:text-night sm:w-auto"
               >
                 {c.cta1}
                 <span aria-hidden="true">→</span>
               </Link>
               <a
                 href="#projecto"
-                className="inline-flex min-h-13 w-full items-center justify-center border border-ink/35 px-6 py-4 font-mono text-[11px] font-medium tracking-[0.1em] uppercase text-ink transition-colors hover:bg-white sm:w-auto"
+                className="inline-flex min-h-13 w-full items-center justify-center border border-ink/35 px-6 py-4 font-mono text-[11px] font-medium tracking-[0.1em] uppercase text-ink transition-colors hover:bg-surface sm:w-auto"
               >
                 {c.cta2}
               </a>
@@ -138,7 +138,7 @@ export default function Hero() {
             />
           </div>
           <div className="absolute inset-0 bg-gradient-to-t from-ink/70 via-transparent to-transparent" />
-          <p className="absolute top-5 left-5 bg-brand px-3 py-2 font-mono text-[10px] tracking-[0.14em] uppercase">{c.selo}</p>
+          <p className="absolute top-5 left-5 bg-brand px-3 py-2 font-mono text-[10px] tracking-[0.14em] uppercase text-night">{c.selo}</p>
           <p className="absolute right-5 bottom-5 max-w-48 text-right font-mono text-[10px] leading-relaxed tracking-[0.1em] uppercase text-white/80">{c.legenda}</p>
         </div>
         <dl className="col-span-full grid border-t border-line sm:grid-cols-3">

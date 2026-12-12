@@ -24,7 +24,7 @@ export function Section({ id, label, icone, index, title, intro, children, tone 
   const dark = tone === 'dark'
 
   return (
-    <section id={id} className={`scroll-mt-16 ${dark ? 'bg-ink text-white' : 'border-t border-line bg-paper text-ink'}`}>
+    <section id={id} className={`scroll-mt-16 ${dark ? 'bg-night text-white' : 'border-t border-line bg-paper text-ink'}`}>
       <div className="scroll-reveal mx-auto max-w-[1440px] border-x border-line px-5 py-16 sm:px-8 sm:py-24 lg:px-12">
         <SectionLabel icone={icone} index={index} tone={tone}>
           {label}

@@ -6,6 +6,7 @@ import cors from 'cors'
 import express from 'express'
 import ExcelJS from 'exceljs'
 import { createClient } from '@supabase/supabase-js'
+import { decidirCandidatura, ipDe, registarRotasOperacao } from './operacao.js'
 
 // __dirname seguro em serverless (Netlify converte o bundle para CJS e
 // `import.meta.url` pode vir undefined → fileURLToPath rebentava com 502).
@@ -219,7 +220,7 @@ async function buildDashboard() {
     sb.from('eventos')
       .select('visitor_id, tipo, created_at')
       .gte('created_at', monthSince),
-    sb.from('candidaturas').select('status, municipio, area, created_at, referencia, equipa, projecto, avaliado_em'),
+    sb.from('candidaturas').select('*'),
     listAllUsers(),
     // Acessos ao site (visitas/pings): hoje
     sb.from('eventos').select('id', { count: 'exact', head: true })
@@ -283,6 +284,7 @@ async function buildDashboard() {
         dias,
         proxima,
         urgencia,
+        selo: Boolean(c.selo_tecnocrata),
       }
     })
     .sort((a, b) => b.dias - a.dias)
@@ -305,7 +307,36 @@ async function buildDashboard() {
     })
   }
 
+  // Selo Tecnocrata e estado médio das candidaturas
+  const comSelo = todasCands.filter((c) => c.selo_tecnocrata)
+  const total = Math.max(1, todasCands.length)
+  const pendentesTotal = (porEstado.submetida || 0) + (porEstado.em_verificacao || 0)
+  const decididas = todasCands.filter((c) => c.avaliado_em && (c.status === 'aprovada' || c.status === 'rejeitada'))
+  const diasDecisao = decididas.length
+    ? decididas.reduce((acc, c) => acc + (new Date(c.avaliado_em) - new Date(c.created_at)) / DAY, 0) / decididas.length
+    : null
+  const seloSerie = days.map((d) => ({ dia: d.dia, selo: 0, formulario: 0 }))
+  for (const c of candsMes) {
+    const idx = 29 - Math.floor((now - new Date(c.created_at).getTime()) / DAY)
+    if (seloSerie[idx]) seloSerie[idx][c.selo_tecnocrata ? 'selo' : 'formulario'] += 1
+  }
+
   return {
+    selo: {
+      total: comSelo.length,
+      mes: comSelo.filter((c) => new Date(c.created_at).getTime() >= now - 30 * DAY).length,
+      percentagem: Math.round((comSelo.length / total) * 100),
+      aprovadas: comSelo.filter((c) => c.status === 'aprovada').length,
+      pendentes: comSelo.filter((c) => c.status === 'submetida' || c.status === 'em_verificacao').length,
+      serie: seloSerie,
+    },
+    estado_medio: {
+      pendente: Math.round((pendentesTotal / total) * 100),
+      aprovada: Math.round(((porEstado.aprovada || 0) / total) * 100),
+      rejeitada: Math.round(((porEstado.rejeitada || 0) / total) * 100),
+      dias_ate_decisao: diasDecisao === null ? null : Math.round(diasDecisao * 10) / 10,
+      decididas: decididas.length,
+    },
     cards: {
       online,
       submetidas_total: todasCands.length,
@@ -344,8 +375,8 @@ async function buildDashboard() {
 async function usersPayload() {
   const [users, perfisRes, candsRes] = await Promise.all([
     listAllUsers(),
-    sb.from('perfis').select('user_id, nome, foto_path'),
-    sb.from('candidaturas').select('user_id, referencia, status, created_at'),
+    sb.from('perfis').select('*'),
+    sb.from('candidaturas').select('user_id, referencia, projecto, status, created_at, selo_tecnocrata'),
   ])
 
   const perfilMap = new Map((perfisRes.data || []).map((p) => [p.user_id, p]))
@@ -372,6 +403,10 @@ async function usersPayload() {
         n_candidaturas: candidaturas.length,
         candidaturas,
         provedor: u.app_metadata?.provider || 'email',
+        n_selo: candidaturas.filter((c) => c.selo_tecnocrata).length,
+        municipio: perfil?.municipio || null,
+        whatsapp: perfil?.whatsapp || null,
+        perfil_publico: Boolean(perfil?.perfil_publico),
       }
     })
     .sort((a, b) => new Date(b.criado_em) - new Date(a.criado_em))
@@ -381,7 +416,7 @@ async function usersPayload() {
       if (!u.foto_path) return
       const { data } = await sb.storage
         .from(BUCKET_PERFIS)
-        .createSignedUrl(u.foto_path, 6 * 3600_000)
+        .createSignedUrl(u.foto_path, 6 * 3600)
       u.foto_url = data?.signedUrl || null
     }),
   )
@@ -409,8 +444,22 @@ async function deleteUserData(userId) {
 
   await sb.from('candidaturas').delete().eq('user_id', userId)
   await sb.from('perfis').delete().eq('user_id', userId)
+  // Tabelas da migração Tecnocrata (ignora se ainda não existirem)
+  for (const tabela of ['mensagens', 'notificacoes', 'tecnocrata_memorias', 'tecnocrata_rascunhos']) {
+    await sb.from(tabela).delete().eq('user_id', userId).then(() => {}, () => {})
+  }
 
   return (refs || []).length
+}
+
+// ── Operação: auditoria, notificações, mensagens, rascunhos, perfil ──
+const registos = registarRotasOperacao(app, { sb, requireAdmin, requireService, asyncRoute, listAllUsers, BUCKET_PERFIS })
+
+function auditarAdmin(req, accao, alvo_tipo, alvo_id, detalhes = {}) {
+  return registos.auditar({
+    actor_tipo: 'admin', actor: req.admin?.email, actor_nome: req.admin?.name,
+    accao, alvo_tipo, alvo_id, detalhes, ip: ipDe(req),
+  })
 }
 
 // ── Auth ─────────────────────────────────────────────────────
@@ -429,6 +478,7 @@ app.post('/api/login', (req, res) => {
     return res.status(401).json({ error: 'Credenciais inválidas.' })
   }
   clearLoginAttempts(req)
+  registos.auditar({ actor_tipo: 'admin', actor: admin.email, actor_nome: admin.name, accao: 'sessao.entrar', alvo_tipo: 'admin', alvo_id: admin.email, ip: ipDe(req) })
   // O painel e a API estão no mesmo domínio: 'strict' impede que outro site
   // (incluindo outros subdomínios) faça pedidos com a sessão do admin.
   res.cookie('tec_admin_session', signToken(admin), {
@@ -473,6 +523,7 @@ app.delete(
   requireService,
   asyncRoute(async (req, res) => {
     const n = await deleteUserData(req.params.id)
+    await auditarAdmin(req, 'utilizador.apagar_dados', 'utilizador', req.params.id, { candidaturas: n })
     res.json({ ok: true, apagadas: n, mensagem: 'Dados do utilizador apagados.' })
   }),
 )
@@ -485,6 +536,7 @@ app.delete(
     await deleteUserData(req.params.id)
     const { error } = await sb.auth.admin.deleteUser(req.params.id)
     if (error && error.message !== 'User not found') throw error
+    await auditarAdmin(req, 'utilizador.eliminar', 'utilizador', req.params.id)
     res.json({ ok: true, mensagem: 'Conta eliminada do sistema.' })
   }),
 )
@@ -508,7 +560,7 @@ app.get(
         if (row.foto_path) {
           const { data: signed } = await sb.storage
             .from(BUCKET)
-            .createSignedUrl(row.foto_path, 6 * 3600_000)
+            .createSignedUrl(row.foto_path, 6 * 3600)
           fotoUrl = signed?.signedUrl || null
         }
         return {
@@ -538,10 +590,10 @@ app.get(
 
     const [video, foto] = await Promise.all([
       row.video_path
-        ? sb.storage.from(BUCKET).createSignedUrl(row.video_path, 6 * 3600_000)
+        ? sb.storage.from(BUCKET).createSignedUrl(row.video_path, 6 * 3600)
         : { data: null },
       row.foto_path
-        ? sb.storage.from(BUCKET).createSignedUrl(row.foto_path, 6 * 3600_000)
+        ? sb.storage.from(BUCKET).createSignedUrl(row.foto_path, 6 * 3600)
         : { data: null },
     ])
 
@@ -561,19 +613,16 @@ app.patch(
     const validos = ['submetida', 'em_verificacao', 'aprovada', 'rejeitada']
     if (!validos.includes(status)) return res.status(400).json({ error: 'Estado inválido.' })
 
-    const { data, error } = await sb
-      .from('candidaturas')
-      .update({
-        status,
-        admin_nota: nota || null,
-        avaliado_em: new Date().toISOString(),
-        avaliado_por: req.admin.name,
+    let data
+    try {
+      data = await decidirCandidatura({
+        sb, registos, admin: req.admin, ip: ipDe(req),
+        referencia: req.params.referencia, status, nota: typeof nota === 'string' ? nota : '',
       })
-      .eq('referencia', req.params.referencia)
-      .select()
-      .single()
-
-    if (error) throw error
+    } catch (e) {
+      if (e.status === 404) return res.status(404).json({ error: e.message })
+      throw e
+    }
     res.json({ ok: true, candidatura: data })
   }),
 )
@@ -605,6 +654,7 @@ app.delete(
     console.log(
       `[TECNATO-ADMIN] Candidatura ${referencia} apagada por ${req.admin.email}`,
     )
+    await auditarAdmin(req, 'candidatura.apagar', 'candidatura', referencia)
     res.json({ ok: true, mensagem: 'Candidatura apagada definitivamente da base de dados.' })
   }),
 )
@@ -681,6 +731,7 @@ app.put(
       .select('chave, valor, actualizado_em, actualizado_por')
       .single()
     if (error) throw error
+    await auditarAdmin(req, 'site.editar', 'site', chave)
     res.json({ ok: true, entrada: data })
   }),
 )
@@ -711,6 +762,7 @@ app.post(
     const path = `${seccao}/${Date.now()}-${nomeSeguro}.${ext}`
     const { error } = await sb.storage.from('site').upload(path, buffer, { contentType, upsert: true })
     if (error) throw error
+    await auditarAdmin(req, 'site.upload', 'site', path)
     res.json({ ok: true, path, url: `${SUPABASE_URL}/storage/v1/object/public/site/${path}` })
   }),
 )
@@ -1452,6 +1504,8 @@ app.get(
         { header: 'WhatsApp', key: 'whats', width: 20 },
         { header: 'Email', key: 'email', width: 28 },
         { header: 'Estado', key: 'status', width: 16 },
+        { header: 'Selo Tecnocrata', key: 'selo', width: 16 },
+        { header: 'Versão', key: 'versao', width: 10 },
         { header: 'Criada em', key: 'criada', width: 22 },
         { header: 'Utilizador', key: 'user', width: 28 },
         { header: 'Descrição', key: 'desc', width: 60 },
@@ -1466,6 +1520,8 @@ app.get(
         whats: c.whatsapp,
         email: c.email || '—',
         status: c.status,
+        selo: c.selo_tecnocrata ? 'Sim' : 'Não',
+        versao: c.versao || 1,
         criada: new Date(c.created_at).toLocaleString('pt-PT'),
         user: c.user_id ? userMap.get(c.user_id)?.email || c.user_id : 'sem conta',
         desc: c.descricao,
